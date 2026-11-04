@@ -1,0 +1,83 @@
+/**
+ * The plain vocabulary for describing a system from scratch, in the words a business already uses:
+ * what you deliver, what goes into one, how each thing is made, who or what does the work and
+ * when they're around, and what's on hand. No engine words. `compile` turns it into inputs.
+ *
+ * Times are written as people write them: "13h30m", "16h", "7m", "45s". Clock times as "06:00".
+ */
+export interface Recipe {
+  name: string;
+  /** What "now" is, for schedules: day of the week and time of day. */
+  now: { day: Day; time: string };
+  /** The order: which item, how many in total, how many are already done. */
+  deliver: { item: string; quantity: number; done?: number };
+  /** Everything that's counted: bought parts, materials, things made along the way. */
+  items: Item[];
+  /** How each made item is made. Listed in the order a person would prioritise their hands-on steps. */
+  steps: Step[];
+  people: Person[];
+  machines: Machine[];
+}
+
+export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface Item {
+  id: string;
+  label?: string;
+  /** "g" for filament by weight; omit for counted parts. */
+  unit?: string;
+  onHand?: number;
+}
+
+export interface Step {
+  /** The item this step makes, one at a time. */
+  makes: string;
+  label?: string;
+  /** What one takes: item -> how many (or grams). */
+  uses?: Record<string, number>;
+  /** Hands-on: a person's time for each one made. */
+  work?: { by: string; time: string };
+  /** A machine job: how long one takes, where it stops for a person, and who that is. */
+  job?: { time: string; holds?: string[]; attend: string };
+}
+
+export interface Person {
+  id: string;
+  label?: string;
+  /** When they're around to work and tend machines. */
+  around: { days: Day[] | 'weekdays' | 'weekends' | 'every day'; from: string; to: string }[];
+}
+
+export interface Machine {
+  id: string;
+  label?: string;
+  /** The standing job it's on (a step that makes something), and how long the current one has left. */
+  running?: { makes: string; left?: string };
+}
+
+const DAYS: Day[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** "13h30m" -> 48600. "7m", "45s", "1h0m36s" all work. */
+export function seconds(text: string): number {
+  const m = /^\s*(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*m)?\s*(?:(\d+(?:\.\d+)?)\s*s)?\s*$/i.exec(text);
+  if (!m || (!m[1] && !m[2] && !m[3])) throw new Error(`Can't read the duration "${text}"`);
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+}
+
+/** "06:45" -> seconds into the day. */
+export function clockTime(text: string): number {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text);
+  if (!m) throw new Error(`Can't read the time "${text}"`);
+  return Number(m[1]) * 3600 + Number(m[2]) * 60;
+}
+
+export function dayIndexes(days: Person['around'][number]['days']): number[] {
+  if (days === 'every day') return [0, 1, 2, 3, 4, 5, 6];
+  if (days === 'weekdays') return [0, 1, 2, 3, 4];
+  if (days === 'weekends') return [5, 6];
+  return days.map((d) => DAYS.indexOf(d));
+}
+
+export function dayIndex(day: Day): number {
+  return DAYS.indexOf(day);
+}
