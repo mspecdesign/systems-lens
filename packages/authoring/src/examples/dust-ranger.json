@@ -1,0 +1,93 @@
+{
+  "name": "Dust Ranger enclosures",
+  "note": "Essential Dynamics: the Dust Ranger enclosure order as it stood on Sunday afternoon, 1 Nov 2026, from the quote, the printer screen and Shaun's notes. Two workshops: printing, assembly and shipping at home; cutting, cleaning, tapping and welding at the other workshop. There are no places yet, so Shaun appears twice, once per workshop, with the hours he's there for this job; carrying parts between them isn't modelled. The fasteners are one hardware kit (bought to cover all 100), except the M6 nuts pressed into the lower housing mid-print.",
+  "now": { "day": "sun", "time": "14:00" },
+  "deliver": { "item": "enclosure", "quantity": 100, "done": 18 },
+
+  "items": [
+    { "id": "enclosure", "label": "Enclosure", "note": "8 delivered and 10 ready for delivery count as done." },
+    { "id": "petg", "label": "PETG filament", "unit": "g", "onHand": 17000, "note": "12 kg bought in Perth on Saturday, plus what's loaded in the printers' AMS units. The 60 kg on order has no ETA." },
+    { "id": "m6-nut", "label": "M6 hex nut", "onHand": 800, "note": "Ordered to cover all 100." },
+    { "id": "hardware-kit", "label": "Hardware kit (bolts, screws, washers, nylocs)", "onHand": 82, "note": "Ordered to cover all 100." },
+    { "id": "window-mirror-pair", "label": "Window and mirror pair", "onHand": 82 },
+    { "id": "upper-housing", "label": "Upper housing (lid)", "onHand": 22, "note": "13 for the half-built units and 9 spare." },
+    { "id": "lower-housing", "label": "Lower housing", "onHand": 13, "note": "The 13 half-built units, waiting on mid plates and retainers." },
+    { "id": "sheet", "label": "Sheet for mid plates and retainers", "onHand": 10 },
+    { "id": "mid-plate", "label": "Mid plate (cut)", "onHand": 13, "note": "Pre-cut for the 13 half-built units; finishing this week." },
+    { "id": "mid-plate-clean", "label": "Mid plate, cleaned up", "onHand": 0 },
+    { "id": "mid-plate-fitted", "label": "Mid plate, hardware fitted", "onHand": 0 },
+    { "id": "mid-plate-welded", "label": "Mid plate, bolts TIG welded", "onHand": 0 },
+    { "id": "window-retainer", "label": "Window retainer (cut)", "onHand": 13, "note": "Pre-cut for the 13." },
+    { "id": "window-retainer-tapped", "label": "Window retainer, tapped", "onHand": 0 }
+  ],
+
+  "steps": [
+    {
+      "makes": "enclosure",
+      "label": "Assemble enclosure",
+      "note": "At home. Fit mirror 1 min, fit retainer 1, side bolts and nuts 1, fit mid plate 1, lid and cable glands 2.",
+      "uses": {
+        "upper-housing": 1,
+        "lower-housing": 1,
+        "mid-plate-welded": 1,
+        "window-retainer-tapped": 1,
+        "window-mirror-pair": 1,
+        "hardware-kit": 1
+      },
+      "work": { "by": "shaun-home", "time": "6m" }
+    },
+    { "makes": "upper-housing", "label": "Print upper housing", "uses": { "petg": 560 }, "job": { "time": "13h30m", "attend": "shaun-home" } },
+    {
+      "makes": "lower-housing",
+      "label": "Print lower housing",
+      "note": "Stops twice for nuts to be pressed in; about 16 h of printing in all.",
+      "uses": { "petg": 650, "m6-nut": 8 },
+      "job": { "time": "16h", "holds": ["7h0m36s", "11h59m"], "attend": "shaun-home" }
+    },
+    { "makes": "mid-plate-welded", "label": "TIG weld mid plate bolts", "note": "At the other workshop: finish the backlog first, cut more as it runs low.", "uses": { "mid-plate-fitted": 1 }, "work": { "by": "shaun-workshop", "time": "2m" } },
+    { "makes": "mid-plate-fitted", "label": "Add mid plate hardware", "uses": { "mid-plate-clean": 1 }, "work": { "by": "shaun-workshop", "time": "2m" } },
+    { "makes": "mid-plate-clean", "label": "Clean up mid plate", "uses": { "mid-plate": 1 }, "work": { "by": "shaun-workshop", "time": "2m" } },
+    { "makes": "window-retainer-tapped", "label": "Tap window retainer", "uses": { "window-retainer": 1 }, "work": { "by": "shaun-workshop", "time": "1m" } },
+    { "makes": "mid-plate", "label": "Laser cut mid plate", "uses": { "sheet": 0.05 }, "work": { "by": "shaun-workshop", "time": "1m" } },
+    { "makes": "window-retainer", "label": "Laser cut window retainer", "uses": { "sheet": 0.05 }, "work": { "by": "shaun-workshop", "time": "1m" } }
+  ],
+
+  "people": [
+    {
+      "id": "shaun-home",
+      "label": "Shaun (home)",
+      "around": [
+        { "days": "weekdays", "from": "06:00", "to": "06:45" },
+        { "days": "weekdays", "from": "16:00", "to": "20:00" },
+        { "days": "weekends", "from": "07:00", "to": "20:00" }
+      ],
+      "note": "A morning swap-over before work, then late afternoon to 8 pm."
+    },
+    {
+      "id": "shaun-workshop",
+      "label": "Shaun (other workshop)",
+      "around": [{ "days": "weekdays", "from": "09:00", "to": "10:00" }]
+    }
+  ],
+
+  "machines": [
+    { "id": "h2d-1", "label": "H2D 1", "running": { "makes": "upper-housing", "left": "7h48m" } },
+    { "id": "h2d-2", "label": "H2D 2", "running": { "makes": "upper-housing", "left": "7h54m" } },
+    { "id": "h2d-3", "label": "H2D 3", "running": { "makes": "lower-housing", "left": "13h15m" } },
+    { "id": "h2d-4", "label": "H2D 4", "running": { "makes": "lower-housing", "left": "1h57m" } },
+    { "id": "h2s-1", "label": "H2S 1", "running": { "makes": "lower-housing", "left": "12h26m" } }
+  ],
+
+  "assumed": [
+    { "at": "now.time", "note": "\"Sunday afternoon\"." },
+    { "at": "items.petg.onHand", "note": "About 5 kg loaded across 11 part-used spools, on top of the 12 kg new.", "range": [14000, 20000] },
+    { "at": "items.sheet.onHand", "note": "Enough: the rest of the order needs about 6.9 sheets at 20 parts per sheet." },
+    { "at": "steps.mid-plate-clean.work.time", "note": "Not timed yet." },
+    { "at": "steps.mid-plate.uses.sheet", "note": "20 mid plates per sheet, until Tempest Tools gives the nest.", "range": [0.04, 0.07] },
+    { "at": "steps.mid-plate.work.time", "note": "A minute of handling per part on the laser." },
+    { "at": "steps.window-retainer.uses.sheet", "note": "20 retainers per sheet, until Tempest Tools gives the nest.", "range": [0.04, 0.07] },
+    { "at": "steps.window-retainer.work.time", "note": "A minute of handling per part on the laser." },
+    { "at": "people.shaun-home.around.2", "note": "Weekends: \"keep on top of it fairly well\"." },
+    { "at": "people.shaun-workshop.around.0", "note": "An hour a day at the other workshop for this job." }
+  ]
+}

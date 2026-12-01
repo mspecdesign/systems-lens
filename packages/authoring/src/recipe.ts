@@ -7,6 +7,8 @@
  */
 export interface Recipe {
   name: string;
+  /** Anything worth knowing that the fields don't say. Notes are for people; they change nothing. */
+  note?: string;
   /** What "now" is, for schedules: day of the week and time of day. */
   now: { day: Day; time: string };
   /** The order: which item, how many in total, how many are already done. */
@@ -17,6 +19,24 @@ export interface Recipe {
   steps: Step[];
   people: Person[];
   machines: Machine[];
+  /**
+   * Values that were guessed rather than known. Every answer shows them, because which guess
+   * matters is often the most useful thing to go and find out.
+   */
+  assumed?: Assumption[];
+}
+
+/**
+ * A guessed value, pointed at by where it lives: the list, the id (a step's id is the item it
+ * makes), then the field. "items.petg.onHand", "steps.mid-plate-clean.work.time",
+ * "people.shaun-workshop.around", "now.time".
+ */
+export interface Assumption {
+  at: string;
+  /** Why this value, in a few words. */
+  note: string;
+  /** How far it might be out: the lowest and highest plausible values, in the field's own units. */
+  range?: [number, number];
 }
 
 export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -24,6 +44,7 @@ export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export interface Item {
   id: string;
   label?: string;
+  note?: string;
   /** "g" for filament by weight; omit for counted parts. */
   unit?: string;
   onHand?: number;
@@ -33,6 +54,7 @@ export interface Step {
   /** The item this step makes, one at a time. */
   makes: string;
   label?: string;
+  note?: string;
   /** What one takes: item -> how many (or grams). */
   uses?: Record<string, number>;
   /** Hands-on: a person's time for each one made. */
@@ -44,6 +66,7 @@ export interface Step {
 export interface Person {
   id: string;
   label?: string;
+  note?: string;
   /** When they're around to work and tend machines. */
   around: { days: Day[] | 'weekdays' | 'weekends' | 'every day'; from: string; to: string }[];
 }
@@ -51,6 +74,7 @@ export interface Person {
 export interface Machine {
   id: string;
   label?: string;
+  note?: string;
   /** The standing job it's on (a step that makes something), and how long the current one has left. */
   running?: { makes: string; left?: string };
 }
