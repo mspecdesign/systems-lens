@@ -64,13 +64,13 @@ export function Panel({ world, scenario, selected, onInput }: Props) {
 }
 
 function Overview({ world, scenario }: { world: World; scenario: Scenario }) {
-  const [finish, setFinish] = useState<{ at: number; text: string } | null>(null);
+  const [finish, setFinish] = useState<{ at: number; text: string; why?: string[] } | null>(null);
   const [working, setWorking] = useState(false);
   const ask = () => {
     setWorking(true);
     // Let the button repaint before the simulation runs.
     setTimeout(() => {
-      setFinish({ at: world.time, text: scenario.forecastFinish!(world) });
+      setFinish({ at: world.time, ...scenario.forecastFinish!(world) });
       setWorking(false);
     }, 20);
   };
@@ -93,10 +93,14 @@ function Overview({ world, scenario }: { world: World; scenario: Scenario }) {
             {working ? 'Running it forward…' : 'Run it forward'}
           </button>
           {finish && (
-            <p className="finding">
-              {finish.text}
-              {finish.at !== world.time && <span className="muted"> (as of {scenario.clock({ ...world, time: finish.at })})</span>}
-            </p>
+            <>
+              <p className="finding">
+                {finish.text}
+                {finish.at !== world.time && <span className="muted"> (as of {scenario.clock({ ...world, time: finish.at })})</span>}
+              </p>
+              {finish.why && finish.why.length > 0 && <Lines lines={finish.why} />}
+              <p className="muted small">If nothing changes and the assumptions hold.</p>
+            </>
           )}
         </Section>
       )}

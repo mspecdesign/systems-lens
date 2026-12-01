@@ -1,7 +1,7 @@
 {
   "name": "Dust Ranger enclosures",
   "note": "Essential Dynamics: the Dust Ranger enclosure order as it stood on Sunday afternoon, 1 Nov 2026, from the quote, the printer screen and Shaun's notes. Two workshops: printing, assembly and shipping at home; cutting, cleaning, tapping and welding at the other workshop. There are no places yet, so Shaun appears twice, once per workshop, with the hours he's there for this job; carrying parts between them isn't modelled. The fasteners are one hardware kit (bought to cover all 100), except the M6 nuts pressed into the lower housing mid-print.",
-  "now": { "day": "sun", "time": "14:00" },
+  "now": { "day": "sun", "time": "14:00", "date": "2026-11-01" },
   "deliver": { "item": "enclosure", "quantity": 100, "done": 18 },
 
   "items": [

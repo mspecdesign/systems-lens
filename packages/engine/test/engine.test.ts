@@ -547,6 +547,27 @@ describe('groupings', () => {
 });
 
 describe('trace', () => {
+  it('a full input buffer or unused time is not a backlog: a starved bench traces to what it is short of', () => {
+    // A bench uses a person's time (perishable) and parts; its buffers of both are full, its glue has run out.
+    const bench: Model = {
+      quantities: { time: { perishable: true } },
+      types: { bench: { processes: [{ id: 'make', rate: 'rate', inputs: { time: 60, part: 1, glue: 1 }, outputs: { done: 1 } }] } },
+    };
+    const w = createWorld({
+      seed: 1,
+      nodes: [
+        { id: 'glue', type: 'store', stocks: { glue: 0 } },
+        { id: 'bench', type: 'bench', params: { rate: 1 }, stocks: { time: 60, part: 2 }, limits: { time: 60, part: 2 } },
+      ],
+      links: [{ kind: 'flow', id: 'glue-in', from: 'glue', to: 'bench', quantity: 'glue', capacity: 10 }],
+    });
+    expect(trace(tick(w, 1, bench), bench, 'bench')).toEqual([
+      { kind: 'node', id: 'bench', reason: 'empty', quantity: 'glue' },
+      { kind: 'link', id: 'glue-in', reason: 'flow', quantity: 'glue' },
+      { kind: 'node', id: 'glue', reason: 'empty', quantity: 'glue' },
+    ]);
+  });
+
   it('follows a dependency back to the node that stopped', () => {
     let w = createWorld({
       seed: 1,

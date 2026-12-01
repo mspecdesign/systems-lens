@@ -1,7 +1,7 @@
 import { resolve } from './defs';
 import { EPSILON, availability, indexLinks, type LinkIndex } from './graph';
 import { evaluateShape } from './influence';
-import { STRAIN_THRESHOLD } from './status';
+import { STRAIN_THRESHOLD, consumedBy, perishables } from './status';
 import { AVAILABILITY, type Model, type Node, type Read, type World } from './types';
 
 /**
@@ -81,7 +81,11 @@ class Tracer {
       }
     }
     if (availability(node) <= 0) return this.stopped(node);
+    // As in status: unused time isn't a backlog, and a full input buffer is well stocked, not backed up.
+    const perishable = perishables(this.model);
+    const consumed = consumedBy(node, this.model);
     for (const q of Object.keys(node.limits)) {
+      if (perishable.has(q) || consumed.has(q)) continue;
       if (this.isFull(node, q)) return this.full(node, q);
     }
     for (const q of this.index.fedWith.get(node.id) ?? []) {

@@ -316,7 +316,7 @@ The tool exists to answer a small set of questions quickly, in the words the bus
 | What limits output? | Bottleneck, constraint (Theory of Constraints) | `bottleneck`, `lookahead` | Built for flows, not yet for jobs. Engine only; not yet in the app |
 | What's hiding under a green number? | The watermelon, buried issues | `summarise`, `reach` | Built. Not in the app |
 | When does this run out, or come due? | Cover, days of stock, time to failure, service due | `forecast` | Built. Rings in the app |
-| When will it be done? | Lead time, finish date | `until` | Built. Dust Ranger only |
+| When will it be done? | Lead time, finish date | `until`, `finish` | Built. In the app for any recipe, dated, with whys if it stalls |
 | What if we change X? | Scenario comparison, what-if | `until` / `advance` with scheduled inputs | Tests only |
 | How did we get here? | Incident register, failure history | Event log; incident register (later) | Not built |
 

@@ -345,3 +345,45 @@ main {
 .plain li {
   padding: 2px 0;
 }
+
+/* Opening recipe files: a drop target, and the problems with one that didn't check. */
+.drop-target .app {
+  outline: 3px dashed var(--accent);
+  outline-offset: -6px;
+}
+.sheet {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  padding: 20px 24px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px #0000002e;
+  z-index: 20;
+}
+.sheet h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+.problems {
+  padding-left: 20px;
+  margin: 12px 0 16px;
+}
+.problems li {
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+.problems code {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.small {
+  font-size: 12px;
+}

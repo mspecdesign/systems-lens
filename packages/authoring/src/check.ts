@@ -46,6 +46,14 @@ export function readRecipe(data: unknown): Read {
   else {
     if (!DAY_NAMES.includes(r.now.day as string)) say('now.day', `The day should be one of ${DAY_NAMES.join(', ')}.`);
     clock(r.now.time, 'now.time', say);
+    if (r.now.date !== undefined) {
+      const date = typeof r.now.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.now.date) ? new Date(`${r.now.date}T00:00:00Z`) : undefined;
+      if (!date || Number.isNaN(date.getTime())) say('now.date', `A date is written year-month-day, like "2026-11-01" (got ${JSON.stringify(r.now.date)}).`);
+      else {
+        const day = DAY_NAMES[(date.getUTCDay() + 6) % 7]!;
+        if (DAY_NAMES.includes(r.now.day as string) && day !== r.now.day) say('now.day', `${r.now.date} is a ${day}, not a ${r.now.day}.`);
+      }
+    }
   }
 
   if (!isObject(r.deliver)) say('deliver', 'Say what the order delivers: { "item": "enclosure", "quantity": 100, "done": 18 }.');

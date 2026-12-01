@@ -1,21 +1,28 @@
 import { forecast, trace, type Input, type World } from '@systems-lens/engine';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { fromRecipe, builtIn, nextStop, slug, type Scenario } from './scenarios';
+import { loadOpened, openFile, saveFile, storeOpened } from './files';
+import type { Problem, Recipe } from '@systems-lens/authoring';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { layout, loadPositions, savePositions, type Point, type Positions } from './layout';
 import { MapView, type Highlight } from './MapView';
 import { Panel } from './Panel';
-import { nextStop, scenarios, type Scenario } from './scenarios';
 import { useSimulation } from './useSimulation';
 
 const CHOICE_KEY = 'systems-lens.scenario';
 
 export function App() {
+  const [opened, setOpened] = useState<Recipe[]>(loadOpened);
+  const scenarios = useMemo(() => [...builtIn, ...opened.map((r) => fromRecipe(r))], [opened]);
   const [id, setId] = useState(() => {
     try {
-      return localStorage.getItem(CHOICE_KEY) ?? scenarios[0]!.id;
+      return localStorage.getItem(CHOICE_KEY) ?? builtIn[0]!.id;
     } catch {
-      return scenarios[0]!.id;
+      return builtIn[0]!.id;
     }
   });
+  const [problems, setProblems] = useState<{ file: string; list: Problem[] } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
   const scenario = scenarios.find((s) => s.id === id) ?? scenarios[0]!;
   const choose = (next: string) => {
     setId(next);
@@ -25,11 +32,121 @@ export function App() {
       // Not remembered; fine.
     }
   };
-  // A fresh workspace per scenario: its own world, clock and layout.
-  return <Workspace key={scenario.id} scenario={scenario} onChoose={choose} />;
+
+  /** Open a recipe file: if it checks, it joins the list (replacing one of the same name) and is shown. */
+  const open = async (file: File) => {
+    const result = await openFile(file);
+    if (!result.recipe) return setProblems({ file: result.file, list: result.problems });
+    setProblems(null);
+    const next = [...opened.filter((r) => slug(r.name) !== slug(result.recipe.name)), result.recipe];
+    setOpened(next);
+    storeOpened(next);
+    choose(fromRecipe(result.recipe).id);
+  };
+
+  const close = () => {
+    const next = opened.filter((r) => fromRecipe(r).id !== scenario.id);
+    setOpened(next);
+    storeOpened(next);
+    choose(builtIn[0]!.id);
+  };
+
+  const isOpened = !builtIn.some((s) => s.id === scenario.id);
+
+  return (
+    <div
+      className={dragging ? 'drop-target' : undefined}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        const file = e.dataTransfer.files[0];
+        if (file) void open(file);
+      }}
+    >
+      {/* A fresh workspace per scenario: its own world, clock and layout. */}
+      <Workspace
+        key={scenario.id}
+        scenario={scenario}
+        scenarios={scenarios}
+        onChoose={choose}
+        files={<FileControls scenario={scenario} onOpen={open} onClose={isOpened ? close : undefined} />}
+      />
+      {problems && <ProblemList file={problems.file} problems={problems.list} onDismiss={() => setProblems(null)} />}
+    </div>
+  );
 }
 
-function Workspace({ scenario, onChoose }: { scenario: Scenario; onChoose: (id: string) => void }) {
+function FileControls({ scenario, onOpen, onClose }: { scenario: Scenario; onOpen: (f: File) => void; onClose?: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="group" role="group" aria-label="Recipe file">
+      <button onClick={() => input.current?.click()} title="Open a recipe file (.json). You can also drop one on the window.">
+        Open…
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) onOpen(file);
+        }}
+      />
+      {scenario.recipe && (
+        <button onClick={() => saveFile(scenario.recipe!, slug(scenario.recipe!.name))} title="Save this recipe as a file">
+          Save
+        </button>
+      )}
+      {onClose && (
+        <button onClick={onClose} title="Remove this recipe from the list">
+          Close
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What's wrong with a file that didn't check, each problem with where it is. */
+function ProblemList({ file, problems, onDismiss }: { file: string; problems: Problem[]; onDismiss: () => void }) {
+  return (
+    <div className="sheet" role="dialog" aria-label="Problems with the recipe">
+      <h2>{file} can't be opened yet</h2>
+      <p className="muted">
+        {problems.length === 1 ? 'One thing to fix' : `${problems.length} things to fix`}. Edit the file, then open it again.
+      </p>
+      <ol className="problems">
+        {problems.map((p, i) => (
+          <li key={i}>
+            {p.at && <code>{p.at}</code>}
+            <span>{p.message}</span>
+          </li>
+        ))}
+      </ol>
+      <button onClick={onDismiss}>OK</button>
+    </div>
+  );
+}
+
+function Workspace({
+  scenario,
+  scenarios,
+  onChoose,
+  files,
+}: {
+  scenario: Scenario;
+  scenarios: Scenario[];
+  onChoose: (id: string) => void;
+  files: ReactNode;
+}) {
   const { world, speed, setSpeed, apply, reset } = useSimulation(scenario.start, scenario.model, scenario.dt, scenario.speeds[1]?.value ?? 1);
   const [layerId, setLayerId] = useState(scenario.layers[0]!.id);
   const [drivers, setDrivers] = useState(false);
@@ -108,6 +225,7 @@ function Workspace({ scenario, onChoose }: { scenario: Scenario; onChoose: (id: 
             </option>
           ))}
         </select>
+        {files}
         <div className="clock">{scenario.clock(world)}</div>
 
         <div className="group" role="group" aria-label="Speed">

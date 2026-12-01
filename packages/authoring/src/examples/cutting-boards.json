@@ -1,0 +1,41 @@
+{
+  "name": "Market cutting boards",
+  "note": "An example order, not a real one: 40 end-grain cutting boards for a Christmas market on Sat 12 Dec. One person, evenings and Saturdays, with a small CNC router for the juice groove.",
+  "now": { "day": "thu", "time": "18:00", "date": "2026-12-03" },
+  "deliver": { "item": "board", "quantity": 40 },
+
+  "items": [
+    { "id": "board", "label": "Cutting board" },
+    { "id": "plank", "label": "Hardwood plank", "onHand": 6 },
+    { "id": "oil", "label": "Board oil", "unit": "ml", "onHand": 1000 },
+    { "id": "blank", "label": "Rough blank", "onHand": 0 },
+    { "id": "routed", "label": "Routed board", "onHand": 0 },
+    { "id": "sanded", "label": "Sanded board", "onHand": 0 }
+  ],
+
+  "steps": [
+    { "makes": "board", "label": "Oil and buff", "uses": { "sanded": 1, "oil": 15 }, "work": { "by": "alex", "time": "5m" } },
+    { "makes": "sanded", "label": "Sand", "uses": { "routed": 1 }, "work": { "by": "alex", "time": "12m" } },
+    { "makes": "routed", "label": "Route juice groove", "uses": { "blank": 1 }, "job": { "time": "25m", "attend": "alex" } },
+    { "makes": "blank", "label": "Cut blanks", "uses": { "plank": 0.25 }, "work": { "by": "alex", "time": "4m" } }
+  ],
+
+  "people": [
+    {
+      "id": "alex",
+      "label": "Alex",
+      "around": [
+        { "days": "weekdays", "from": "17:30", "to": "21:00" },
+        { "days": ["sat"], "from": "08:00", "to": "16:00" }
+      ]
+    }
+  ],
+
+  "machines": [{ "id": "cnc", "label": "CNC router", "running": { "makes": "routed" } }],
+
+  "assumed": [
+    { "at": "steps.blank.uses.plank", "note": "Four blanks from a plank, if the timber is clean.", "range": [0.25, 0.34] },
+    { "at": "steps.sanded.work.time", "note": "Not timed yet; a guess from the last batch." },
+    { "at": "people.alex.around.1", "note": "Saturdays, if nothing else comes up." }
+  ]
+}

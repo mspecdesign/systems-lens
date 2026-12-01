@@ -9,8 +9,11 @@ export interface Recipe {
   name: string;
   /** Anything worth knowing that the fields don't say. Notes are for people; they change nothing. */
   note?: string;
-  /** What "now" is, for schedules: day of the week and time of day. */
-  now: { day: Day; time: string };
+  /**
+   * What "now" is, for schedules: day of the week and time of day. With a date ("2026-11-01"),
+   * answers can say real dates; without one, they say "Thu 10:00, day 5".
+   */
+  now: { day: Day; time: string; date?: string };
   /** The order: which item, how many in total, how many are already done. */
   deliver: { item: string; quantity: number; done?: number };
   /** Everything that's counted: bought parts, materials, things made along the way. */

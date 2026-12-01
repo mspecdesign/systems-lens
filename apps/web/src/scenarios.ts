@@ -1,10 +1,7 @@
 import {
-  forecast,
-  getNode,
   indexLinks,
   resolve,
   sum,
-  until,
   type Input,
   type Layer,
   type LayerCell,
@@ -13,7 +10,22 @@ import {
   type Node,
   type World,
 } from '@systems-lens/engine';
-import { build, clock as weekClock, duration, dustRanger, ids, label, nextPresent, whys as authoredWhys } from '@systems-lens/authoring';
+import {
+  assumptions,
+  build,
+  clock as weekClock,
+  cuttingBoards,
+  duration,
+  dustRanger,
+  finish,
+  ids,
+  label,
+  nextPresent,
+  progress,
+  when,
+  whys as authoredWhys,
+  type Recipe,
+} from '@systems-lens/authoring';
 import { STATUS_COLOUR } from './style';
 
 export interface Action {
@@ -32,6 +44,8 @@ export interface Section {
 export interface Scenario {
   id: string;
   label: string;
+  /** The document it was built from, if any: what Save writes out. */
+  recipe?: Recipe;
   start: () => World;
   model: Model;
   /** Tick size in seconds: a minute suits a job shop; a second suits machinery. */
@@ -45,18 +59,13 @@ export interface Scenario {
   overview: (world: World) => Section[];
   actions: (world: World) => Action[];
   nodeActions?: (world: World, node: Node) => Action[];
-  /** Expensive questions answered on request, by running the real tick forward. */
-  forecastFinish?: (world: World) => string;
+  /** Expensive questions answered on request, by running the real tick forward. With reasons if it stalls. */
+  forecastFinish?: (world: World) => { text: string; why?: string[] };
 }
 
-// ---------------------------------------------------------------- The Dust Ranger order (authored from scratch)
+// ---------------------------------------------------------------- Any recipe
 
-/** Real date and time at world time 0: Sunday 1 Nov 2026, 14:00. */
-const ORDER_EPOCH = new Date('2026-11-01T14:00:00').getTime();
-const realDate = (time: number) =>
-  new Date(ORDER_EPOCH + time * 1000).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const isBookkeeping = (q: string) => q.startsWith('wo:') || q.startsWith('time:');
-const enclosuresDone = (w: World) => Math.floor((getNode(w, ids.order).stocks.enclosure ?? 0) + 1e-6);
 
 /** What a machine is doing, in a few words. */
 export function jobState(w: World, n: Node): string | undefined {
@@ -128,42 +137,59 @@ function shortState(w: World, n: Node): string {
   return n.status;
 }
 
-const order: Scenario = {
+/** Turn a name into an id fit for keys and storage. */
+export const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'recipe';
+
+/**
+ * A scenario for any recipe: built from nothing, run on 1-minute ticks, explained in its own words.
+ * Nothing here knows which order it is; `extra` adds what a particular one needs (such as a delivery button).
+ */
+export function fromRecipe(recipe: Recipe, extra: Partial<Scenario> = {}): Scenario {
+  return {
+    id: `recipe:${slug(recipe.name)}`,
+    label: recipe.name,
+    recipe,
+    start: () => build(recipe),
+    model: {},
+    dt: 60,
+    speeds: [
+      { label: 'Pause', value: 0 },
+      { label: '1 min/s', value: 60 },
+      { label: '1 h/s', value: 3600 },
+      { label: '1 day/s', value: 86400 },
+    ],
+    layers: [
+      { id: 'flow', label: 'Status', layer: flowLayer },
+      { id: 'stock', label: 'Stock', layer: stockLayer },
+    ],
+    hidden: { node: (n) => n.id === ids.plan, link: (l) => l.kind === 'flow' && l.quantity.startsWith('wo:') },
+    clock: (w) => when(recipe, w),
+    whys: (w, id) => authoredWhys(w, id),
+    overview: (w) => {
+      const sections: Section[] = [{ title: 'The order', lines: progress(recipe, w) }];
+      const machines = w.nodes.filter((n) => n.type === 'machine');
+      if (machines.length) sections.push({ title: 'Machines', lines: machines.map((m) => `${label(w, m.id)}: ${jobState(w, m) ?? 'idle'}`) });
+      const guessed = assumptions(recipe);
+      if (guessed.length) sections.push({ title: 'Assumed', lines: guessed });
+      return sections;
+    },
+    actions: () => [],
+    forecastFinish: (w) => {
+      const f = finish(recipe, w, 90);
+      return { text: f.text, why: f.whys };
+    },
+    ...extra,
+  };
+}
+
+/** Essential Dynamics' Dust Ranger order, with the one event that matters most: the filament landing. */
+const dustRangerScenario = fromRecipe(dustRanger, {
   id: 'dust-ranger',
   label: 'Essential Dynamics: Dust Ranger order',
-  start: () => build(dustRanger),
-  model: {},
-  dt: 60,
-  speeds: [
-    { label: 'Pause', value: 0 },
-    { label: '1 min/s', value: 60 },
-    { label: '1 h/s', value: 3600 },
-    { label: '1 day/s', value: 86400 },
-  ],
-  layers: [
-    { id: 'flow', label: 'Status', layer: flowLayer },
-    { id: 'stock', label: 'Stock', layer: stockLayer },
-  ],
-  hidden: { node: (n) => n.id === ids.plan, link: (l) => l.kind === 'flow' && l.quantity.startsWith('wo:') },
-  clock: (w) => realDate(w.time),
-  whys: (w, id) => authoredWhys(w, id),
-  overview: (w) => {
-    const plan = getNode(w, ids.plan).stocks;
-    const petgOnHand = w.nodes.reduce((t, n) => t + (n.stocks.petg ?? 0), 0);
-    const petgNeeded = (plan['wo:upper-housing'] ?? 0) * 560 + (plan['wo:lower-housing'] ?? 0) * 650;
-    const machines = w.nodes.filter((n) => n.type === 'machine');
-    return [
-      {
-        title: 'The order',
-        lines: [
-          `${enclosuresDone(w)} of 100 enclosures done.`,
-          `Still to make: ${Math.ceil(plan['wo:enclosure'] ?? 0)} enclosures, ${Math.ceil(plan['wo:lower-housing'] ?? 0)} lower and ${Math.ceil(plan['wo:upper-housing'] ?? 0)} upper housings to start.`,
-          `Filament: ${(petgOnHand / 1000).toFixed(1)} kg on hand for ${(petgNeeded / 1000).toFixed(1)} kg still to print${petgOnHand < petgNeeded ? `: short ${((petgNeeded - petgOnHand) / 1000).toFixed(1)} kg` : ''}.`,
-        ],
-      },
-      { title: 'Printers', lines: machines.map((m) => `${label(w, m.id)}: ${jobState(w, m) ?? 'idle'}`) },
-    ];
-  },
   actions: (w) => [
     {
       label: '60 kg filament arrives',
@@ -175,13 +201,7 @@ const order: Scenario = {
       ],
     },
   ],
-  forecastFinish: (w) => {
-    const done = (x: World) => (getNode(x, ids.order).stocks.enclosure ?? 0) >= 100;
-    const r = until(w, {}, done, { horizon: 60 * 86400 });
-    if (r.at !== undefined) return `The 100th enclosure is done ${realDate(w.time + r.at)}.`;
-    const stuck = enclosuresDone(r.world);
-    return `Not within 60 days: it stalls at ${stuck} of 100. ${authoredWhys(r.world, ids.machine('h2d-3')).slice(0, 3).join(' ')}`;
-  },
-};
+});
 
-export const scenarios: Scenario[] = [order];
+/** The recipes that come with the app. Opened recipes join these at run time. */
+export const builtIn: Scenario[] = [dustRangerScenario, fromRecipe(cuttingBoards, { label: 'Example: market cutting boards' })];
