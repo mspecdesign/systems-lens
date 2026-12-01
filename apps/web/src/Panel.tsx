@@ -2,6 +2,7 @@ import { getNode, resolve, type Input, type World } from '@systems-lens/engine';
 import type { Question } from '@systems-lens/authoring';
 import type { ReactNode } from 'react';
 import { Questions } from './Questions';
+import { WhatIf } from './WhatIf';
 import { jobState, type Scenario } from './scenarios';
 import { STATUS_LABEL } from './style';
 
@@ -80,6 +81,11 @@ function Overview({ world, scenario, questions }: { world: World; scenario: Scen
       {scenario.recipe && questions && (
         <Section title="Questions">
           <Questions recipe={scenario.recipe} world={world} {...questions} whys={(lines) => <Lines lines={lines} />} />
+        </Section>
+      )}
+      {scenario.recipe && questions && (
+        <Section title="What if…?">
+          <WhatIf recipe={scenario.recipe} kept={questions.kept} whys={(lines) => <Lines lines={lines} />} />
         </Section>
       )}
       {scenario.overview(world).map((s) => (

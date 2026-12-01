@@ -1,8 +1,8 @@
-import { DAY, getNode, until, type World } from '@systems-lens/engine';
+import { DAY, getNode, until, type TimedInput, type World } from '@systems-lens/engine';
 import { lookup } from './check';
 import { ids } from './compile';
 import { clock, duration, whys } from './explain';
-import { clockTime, type Recipe } from './recipe';
+import { clockTime, dayIndex, type Recipe } from './recipe';
 
 /**
  * Where an order stands, in its own words, for any recipe: what's done, what's left to make,
@@ -23,6 +23,11 @@ export function when(recipe: Recipe, world: World, time = world.time): string {
     return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hh}:${mm}`;
   }
   return `${clock(world, time)}, day ${Math.floor((start + time) / DAY) + 1}`;
+}
+
+/** A world time said as a date, from the recipe alone (no world needed). */
+export function whenAt(recipe: Recipe, time: number): string {
+  return when(recipe, { time, clock: dayIndex(recipe.now.day) * DAY + clockTime(recipe.now.time) } as World, time);
 }
 
 /** An amount in its unit: grams read as kilograms once there are enough of them. */
@@ -143,10 +148,10 @@ export interface Finish {
  * When will the order be done? Runs the real model forward until it is, or until the horizon. If it
  * stalls, says how far it got and why, from the step that makes the delivered item.
  */
-export function finish(recipe: Recipe, world: World, horizonDays = 90): Finish {
+export function finish(recipe: Recipe, world: World, horizonDays = 90, inputs: TimedInput[] = []): Finish {
   const target = recipe.deliver.quantity;
   const complete = (w: World) => (getNode(w, ids.order).stocks[recipe.deliver.item] ?? 0) >= target - 1e-6;
-  const r = until(world, {}, complete, { horizon: horizonDays * DAY });
+  const r = until(world, {}, complete, { horizon: horizonDays * DAY, inputs: ahead(inputs, world) });
   const what = plural(soft(labelOf(recipe, recipe.deliver.item)));
   if (r.at !== undefined) {
     const lead = r.at > 0 ? ` (${r.at < 2 * DAY ? duration(r.at) : `${Math.round(r.at / DAY)} days`} from now)` : '';
@@ -159,6 +164,9 @@ export function finish(recipe: Recipe, world: World, horizonDays = 90): Finish {
     whys: whys(r.world, deliveringNode(recipe, r.world)),
   };
 }
+
+/** Scheduled inputs still to come for a world (those already past have happened, or never will in this run). */
+export const ahead = (inputs: TimedInput[], world: World) => inputs.filter((i) => i.at >= world.time);
 
 /** The node that makes the delivered item: its bench, or the first machine running it. */
 export function deliveringNode(recipe: Recipe, world: World): string {

@@ -1,6 +1,7 @@
-import { CATALOGUE, answer, boughtItems, phrase, worldTime, type Answer, type Question, type Recipe } from '@systems-lens/authoring';
+import { CATALOGUE, boughtItems, phrase, worldTime, type Answer, type Question, type Recipe, type Sensitivity } from '@systems-lens/authoring';
 import type { World } from '@systems-lens/engine';
 import { useState, type ReactNode } from 'react';
+import { run } from './ask';
 
 interface Props {
   recipe: Recipe;
@@ -27,12 +28,12 @@ export function Questions({ recipe, world, kept, onKeep, onForget, whys }: Props
 
   const ask = (q: Question) => {
     const k = key(q);
+    const at = world.time;
     setWorking(k);
-    // Let the button repaint before the model runs forward.
-    setTimeout(() => {
-      setAnswers((all) => ({ ...all, [k]: { at: world.time, a: answer(recipe, world, q) } }));
-      setWorking(null);
-    }, 20);
+    // Worked out in the worker: the map keeps running meanwhile.
+    run({ kind: 'answer', recipe, world, question: q })
+      .then((a) => setAnswers((all) => ({ ...all, [k]: { at, a } })))
+      .finally(() => setWorking(null));
   };
 
   return (
@@ -52,7 +53,7 @@ export function Questions({ recipe, world, kept, onKeep, onForget, whys }: Props
                   ×
                 </button>
               </div>
-              {got && <AnswerCard a={got.a} stale={got.at !== world.time} whys={whys} />}
+              {got && <AnswerCard recipe={recipe} q={q} a={got.a} stale={got.at !== world.time} whys={whys} />}
             </li>
           );
         })}
@@ -70,14 +71,26 @@ export function Questions({ recipe, world, kept, onKeep, onForget, whys }: Props
       {once && answers[key(once)] && (
         <div className="once">
           <p className="question-text">{phrase(recipe, once, answers[key(once)]!.at)}</p>
-          <AnswerCard a={answers[key(once)]!.a} stale={answers[key(once)]!.at !== world.time} whys={whys} />
+          <AnswerCard recipe={recipe} q={once} a={answers[key(once)]!.a} stale={answers[key(once)]!.at !== world.time} whys={whys} />
         </div>
       )}
     </>
   );
 }
 
-function AnswerCard({ a, stale, whys }: { a: Answer; stale: boolean; whys: (lines: string[]) => ReactNode }) {
+export function AnswerCard({
+  recipe,
+  q,
+  a,
+  stale,
+  whys,
+}: {
+  recipe: Recipe;
+  q: Question;
+  a: Answer;
+  stale: boolean;
+  whys: (lines: string[]) => ReactNode;
+}) {
   const fiveWhys = a.reasons.length > 0 && a.reasons[0]!.startsWith('Problem:');
   return (
     <div className="answer">
@@ -102,12 +115,51 @@ function AnswerCard({ a, stale, whys }: { a: Answer; stale: boolean; whys: (line
               <li key={i}>{x}</li>
             ))}
           </ul>
+          {q.ask !== 'holding-up' && <WhichMatter recipe={recipe} q={q} />}
         </details>
       )}
       <p className="muted small">
         Asked {a.asOf}
         {stale ? ' (time has moved on: ask again)' : ''}. {a.reach}
       </p>
+    </div>
+  );
+}
+
+/** Try each assumption with a range at both ends: which ones move this answer, biggest first. */
+function WhichMatter({ recipe, q }: { recipe: Recipe; q: Question }) {
+  const [result, setResult] = useState<{ tried: Sensitivity[]; untried: string[] } | null>(null);
+  const [working, setWorking] = useState(false);
+  const ranged = (recipe.assumed ?? []).filter((x) => x.range).length;
+  if (ranged === 0) return <p className="muted small">None of these has a range, so none can be tested. Give one a range in the recipe to see if it matters.</p>;
+  return (
+    <div className="matter">
+      <button
+        disabled={working}
+        onClick={() => {
+          setWorking(true);
+          run({ kind: 'sensitivity', recipe, question: q })
+            .then(setResult)
+            .finally(() => setWorking(false));
+        }}
+      >
+        {working ? `Trying ${ranged * 2} runs…` : result ? 'Test again' : 'Which ones matter?'}
+      </button>
+      {result && (
+        <>
+          <ol className="plain">
+            {result.tried.map((t) => (
+              <li key={t.at}>
+                <strong>{t.label}.</strong> {t.text}
+              </li>
+            ))}
+          </ol>
+          <p className="muted small">
+            From the recipe's start, each tried at both ends of its range with the rest as written.
+            {result.untried.length > 0 && ` Not tested (no range given): ${result.untried.join('; ')}.`}
+          </p>
+        </>
+      )}
     </div>
   );
 }

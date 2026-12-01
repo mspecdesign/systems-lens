@@ -317,7 +317,7 @@ The tool exists to answer a small set of questions quickly, in the words the bus
 | What's hiding under a green number? | The watermelon, buried issues | `summarise`, `reach` | Built. Not in the app |
 | When does this run out, or come due? | Cover, days of stock, time to failure, service due | `forecast`; `runs-out` question | Built. Rings in the app; "when does X run out?" for bought items, run on the real model |
 | When will it be done? | Lead time, finish date | `until`, `finish` | Built. In the app for any recipe, dated, with whys if it stalls |
-| What if we change X? | Scenario comparison, what-if | `until` / `advance` with scheduled inputs | Tests only |
+| What if we change X? | Scenario comparison, what-if | `compare`: two runs from the recipe's start, values set or deliveries scheduled; `sensitivity` for assumption ranges | Built. In the app for any recipe |
 | How did we get here? | Incident register, failure history | Event log; incident register (later) | Not built |
 
 ### Diagnosis first
@@ -468,12 +468,12 @@ The engine was first built inside a mining game. On 4 Nov 2026 the game was spli
    - 1d. **Authoring foundations:** structural edits as inputs, refinement that preserves state and groupings, skins as data. *Done.*
 2. **First vocabulary:** the job shop (bill of materials plus routing), compiled to inputs; the Dust Ranger order built from nothing. *Done.*
 3. **The problem layer.** *Current.* Make the tool usable without code:
-   - a recipe is a document (JSON), loaded and validated with plain-language errors;
-   - questions as data (§3), offered as controls in the app, with reasons;
-   - what-if as a side-by-side comparison of two runs;
-   - assumptions as first-class values, shown with answers, with sensitivity;
+   - a recipe is a document (JSON), loaded and validated with plain-language errors; *done (2 Dec 2026)*
+   - questions as data (§3), offered as controls in the app, with reasons; *done*
+   - what-if as a side-by-side comparison of two runs; *done*
+   - assumptions as first-class values, shown with answers, with sensitivity; *done*
    - surface what's built but unseen: bottleneck, reach, group summaries;
-   - forward runs off the main thread, so answers feel instant.
+   - forward runs off the main thread, so answers feel instant. *done (a Web Worker)*
    - **Acceptance test:** describe a new order in a file, ask a question that has never been asked before, and get a dated answer with reasons, without opening the editor.
 4. **Second vocabulary:** the haulage fleet (§5b). Same engine, same questions, unrelated domain.
 5. **Semantic zoom in the renderer:** collapsed groups as nodes, foresight as a ring, strain on boundary lines, both stakeholder groupings switchable.
