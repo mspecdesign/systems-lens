@@ -315,7 +315,7 @@ The tool exists to answer a small set of questions quickly, in the words the bus
 | Why did it fail so soon? | Contributing cause, process issue | "Why so soon?" crumbs in `trace` | Built. Engine only; not yet in the app |
 | What limits output? | Bottleneck, constraint (Theory of Constraints) | `bottleneck`, `lookahead` | Built for flows, not yet for jobs. Engine only; not yet in the app |
 | What's hiding under a green number? | The watermelon, buried issues | `summarise`, `reach` | Built. Not in the app |
-| When does this run out, or come due? | Cover, days of stock, time to failure, service due | `forecast` | Built. Rings in the app |
+| When does this run out, or come due? | Cover, days of stock, time to failure, service due | `forecast`; `runs-out` question | Built. Rings in the app; "when does X run out?" for bought items, run on the real model |
 | When will it be done? | Lead time, finish date | `until`, `finish` | Built. In the app for any recipe, dated, with whys if it stalls |
 | What if we change X? | Scenario comparison, what-if | `until` / `advance` with scheduled inputs | Tests only |
 | How did we get here? | Incident register, failure history | Event log; incident register (later) | Not built |
@@ -342,7 +342,7 @@ History is the diagnosis of the past, and the one place it earns its keep is in 
 
 ### Questions as data
 
-Each question type is a named thing with typed inputs and a plain-language answer, so the app can offer it as a control, a test can pose it, and a saved question can be re-asked tomorrow. Today the Dust Ranger questions live as hand-written predicates in a test file; lifting them into a `questions` module is the first step of the problem layer (build order, step 3).
+Each question type is a named thing with typed inputs and a plain-language answer, so the app can offer it as a control, a test can pose it, and a saved question can be re-asked tomorrow. Built for recipes (`authoring/questions.ts`): when will it be done, will it be ready by a date, when does a bought item run out, and what's holding it up now. A recipe keeps its questions in an `ask` list; every answer carries its reasons, its assumptions, when it was asked and how far it looked.
 
 ---
 

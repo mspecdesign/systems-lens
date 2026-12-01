@@ -1,4 +1,4 @@
-import { readRecipeText, type Problem, type Recipe } from '@systems-lens/authoring';
+import { readRecipeText, type Problem, type Question, type Recipe } from '@systems-lens/authoring';
 
 /**
  * Recipes as files: open one from disk, save one back, and remember the ones opened in this
@@ -49,5 +49,24 @@ export function storeOpened(recipes: Recipe[]): void {
     localStorage.setItem(KEY, JSON.stringify(recipes));
   } catch {
     // Not remembered; the recipes still work for this visit.
+  }
+}
+
+const QUESTIONS_KEY = 'systems-lens.questions';
+
+/** Questions kept or forgotten in this browser, per recipe (they go into the file on Save). */
+export function loadQuestions(): Record<string, Question[]> {
+  try {
+    return JSON.parse(localStorage.getItem(QUESTIONS_KEY) ?? '{}') as Record<string, Question[]>;
+  } catch {
+    return {};
+  }
+}
+
+export function storeQuestions(all: Record<string, Question[]>): void {
+  try {
+    localStorage.setItem(QUESTIONS_KEY, JSON.stringify(all));
+  } catch {
+    // Not remembered; fine for this visit.
   }
 }

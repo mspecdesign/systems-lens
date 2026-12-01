@@ -387,3 +387,76 @@ main {
 .small {
   font-size: 12px;
 }
+
+/* Questions as controls. */
+.questions {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.questions > li {
+  margin: 0 0 10px;
+}
+.question {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.question > span,
+.question-text {
+  flex: 1;
+  font-weight: 600;
+  margin: 0;
+}
+button.quiet {
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+}
+.answer {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+  border-radius: 4px;
+}
+.answer details {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.answer summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.ask-new {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.ask-new h4 {
+  margin: 0;
+  font-size: 13px;
+}
+.ask-new .row {
+  display: flex;
+  gap: 6px;
+}
+.ask-new input,
+.ask-new select {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.problem {
+  color: var(--foresight);
+  margin: 0;
+  font-size: 13px;
+}
+.once {
+  margin-top: 10px;
+}

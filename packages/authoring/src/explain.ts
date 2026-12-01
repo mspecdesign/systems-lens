@@ -65,6 +65,14 @@ function sentence(world: World, why: Why, previous?: Why): string {
     case 'full':
       return `${capital(name)} is backed up with ${noun(world, crumb.quantity)}.`;
     case 'empty':
+      if (crumb.quantity?.startsWith('time:')) {
+        // A person's time: they're away, or busy elsewhere. Say who, not "run out of their time".
+        const person = `person:${crumb.quantity.slice('time:'.length)}`;
+        if (crumb.id !== person) return `${capital(name)} is waiting for ${label(world, person)}.`;
+        if (present(world, getNode(world, person), world.time)) return `${capital(name)} has no time to spare.`;
+        const back = nextPresent(world, person);
+        return `${capital(name)} isn't there${back === undefined ? '' : ` (back ${clock(world, back)})`}.`;
+      }
       return crumb.quantity?.startsWith('wo:')
         ? `There are no more ${noun(world, crumb.quantity.slice(3))} to make for this order.`
         : pile
@@ -93,14 +101,28 @@ function sentence(world: World, why: Why, previous?: Why): string {
   }
 }
 
-/** 5 Whys for any node in an authored world, in plain words from its own labels. As deep as it goes; empty if nothing's wrong. */
+/**
+ * 5 Whys for any node in an authored world, in plain words from its own labels. Empty if nothing's
+ * wrong. Each link in the chain is said once: a step that's short of an input, not also "nothing is
+ * arriving" and "the stock in between has run out". The problem and the root cause always stay.
+ */
 export function whys(world: World, id: string): string[] {
   const steps = toWhys(world, trace(world, {}, id));
   if (!steps) return [];
-  const lines = [`Problem: ${sentence(world, steps.problem)}`];
-  steps.whys.forEach((why, i) => {
-    const previous = i === 0 ? steps.problem : steps.whys[i - 1];
-    const end = i === steps.whys.length - 1 ? '   <- root cause' : '';
+  const all = [steps.problem, ...steps.whys];
+  const nextNode = (i: number) => all.slice(i + 1).find((w) => w.crumb.kind === 'node');
+  const kept = all.filter((why, i) => {
+    if (i === 0 || i === all.length - 1) return true;
+    const { crumb } = why;
+    if (crumb.kind === 'link') return crumb.reason !== 'flow'; // "nothing arriving": the next step says it better
+    if (crumb.reason === 'empty' && world.nodes.find((n) => n.id === crumb.id)?.type === 'pile') return false; // a stock in between
+    return nextNode(i)?.crumb.id !== crumb.id; // the same node again: keep what it's short of, not what it makes
+  });
+  const [problem, ...rest] = kept;
+  const lines = [`Problem: ${sentence(world, problem!)}`];
+  rest.forEach((why, i) => {
+    const previous = i === 0 ? problem : rest[i - 1];
+    const end = i === rest.length - 1 ? '   <- root cause' : '';
     lines.push(`${i + 1}. Why? ${sentence(world, why, previous)}${end}`);
   });
   return lines;

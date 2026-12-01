@@ -17,7 +17,6 @@ import {
   cuttingBoards,
   duration,
   dustRanger,
-  finish,
   ids,
   label,
   nextPresent,
@@ -59,8 +58,6 @@ export interface Scenario {
   overview: (world: World) => Section[];
   actions: (world: World) => Action[];
   nodeActions?: (world: World, node: Node) => Action[];
-  /** Expensive questions answered on request, by running the real tick forward. With reasons if it stalls. */
-  forecastFinish?: (world: World) => { text: string; why?: string[] };
 }
 
 // ---------------------------------------------------------------- Any recipe
@@ -178,10 +175,6 @@ export function fromRecipe(recipe: Recipe, extra: Partial<Scenario> = {}): Scena
       return sections;
     },
     actions: () => [],
-    forecastFinish: (w) => {
-      const f = finish(recipe, w, 90);
-      return { text: f.text, why: f.whys };
-    },
     ...extra,
   };
 }

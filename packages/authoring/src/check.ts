@@ -1,4 +1,4 @@
-import { clockTime, seconds, type Assumption, type Recipe } from './recipe';
+import { QUESTION_KINDS, clockTime, seconds, worldTime, type Assumption, type Recipe } from './recipe';
 
 /**
  * Something wrong with a recipe, said plainly, and where it is. `at` uses the same references as
@@ -211,6 +211,29 @@ export function readRecipe(data: unknown): Read {
           if (!ok) say(`${at}.range`, 'A range is two numbers, lowest then highest: [3000, 8000].');
           else if ((a.range as number[])[0]! > (a.range as number[])[1]!) say(`${at}.range`, 'The lowest value comes first.');
         }
+      });
+  }
+
+  // ---------------------------------------------------------------- Questions kept with the recipe.
+  if (r.ask !== undefined) {
+    const bought = itemIds.filter((i) => !stepIds.includes(i) && i !== deliverItem);
+    if (!Array.isArray(r.ask)) say('ask', 'Questions are a list: [{ "ask": "finish" }, { "ask": "runs-out", "item": "petg" }].');
+    else
+      r.ask.forEach((q, k) => {
+        const at = `ask.${k}`;
+        if (!isObject(q) || !QUESTION_KINDS.includes(q.ask as never))
+          return say(at, `Each question says what it asks: "ask" is one of ${QUESTION_KINDS.join(', ')}.`);
+        if (q.ask === 'ready-by') {
+          if (typeof q.by !== 'string') return say(`${at}.by`, 'Say ready by when: "2026-12-12 08:00" or "sat 08:00".');
+          try {
+            if (isObject(r.now) && typeof r.now.time === 'string' && worldTime({ now: r.now } as Pick<Recipe, 'now'>, q.by) < 0)
+              say(`${at}.by`, `${q.by} is before now.`);
+          } catch (e) {
+            say(`${at}.by`, e instanceof Error ? e.message : String(e));
+          }
+        }
+        if (q.ask === 'runs-out' && (typeof q.item !== 'string' || !bought.includes(q.item)))
+          say(`${at}.item`, `"Runs out" asks about something bought: one of ${bought.join(', ') || '(none)'}.`);
       });
   }
 

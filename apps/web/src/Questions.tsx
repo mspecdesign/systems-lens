@@ -1,0 +1,202 @@
+import { CATALOGUE, answer, boughtItems, phrase, worldTime, type Answer, type Question, type Recipe } from '@systems-lens/authoring';
+import type { World } from '@systems-lens/engine';
+import { useState, type ReactNode } from 'react';
+
+interface Props {
+  recipe: Recipe;
+  world: World;
+  /** The questions kept with this recipe. */
+  kept: Question[];
+  onKeep: (q: Question) => void;
+  onForget: (index: number) => void;
+  /** Draws the 5 Whys (shared with the node panel). */
+  whys: (lines: string[]) => ReactNode;
+}
+
+const key = (q: Question) => JSON.stringify(q);
+
+/**
+ * Questions as controls: the ones kept with the recipe, each asked on request against the world
+ * as it stands, and a way to ask something new (and keep it, so Save writes it into the file).
+ */
+export function Questions({ recipe, world, kept, onKeep, onForget, whys }: Props) {
+  const [answers, setAnswers] = useState<Record<string, { at: number; a: Answer }>>({});
+  const [working, setWorking] = useState<string | null>(null);
+  /** A question asked once without keeping it: shown under the form. */
+  const [once, setOnce] = useState<Question | null>(null);
+
+  const ask = (q: Question) => {
+    const k = key(q);
+    setWorking(k);
+    // Let the button repaint before the model runs forward.
+    setTimeout(() => {
+      setAnswers((all) => ({ ...all, [k]: { at: world.time, a: answer(recipe, world, q) } }));
+      setWorking(null);
+    }, 20);
+  };
+
+  return (
+    <>
+      <ul className="questions">
+        {kept.map((q, i) => {
+          const k = key(q);
+          const got = answers[k];
+          return (
+            <li key={k}>
+              <div className="question">
+                <span>{phrase(recipe, q, world.time)}</span>
+                <button onClick={() => ask(q)} disabled={working !== null}>
+                  {working === k ? 'Working it out…' : got ? 'Ask again' : 'Ask'}
+                </button>
+                <button className="quiet" onClick={() => onForget(i)} title="Stop keeping this question" aria-label="Forget this question">
+                  ×
+                </button>
+              </div>
+              {got && <AnswerCard a={got.a} stale={got.at !== world.time} whys={whys} />}
+            </li>
+          );
+        })}
+      </ul>
+      <AskNew
+        recipe={recipe}
+        world={world}
+        kept={kept}
+        onKeep={onKeep}
+        onAsk={(q, keep) => {
+          setOnce(keep ? null : q);
+          ask(q);
+        }}
+      />
+      {once && answers[key(once)] && (
+        <div className="once">
+          <p className="question-text">{phrase(recipe, once, answers[key(once)]!.at)}</p>
+          <AnswerCard a={answers[key(once)]!.a} stale={answers[key(once)]!.at !== world.time} whys={whys} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function AnswerCard({ a, stale, whys }: { a: Answer; stale: boolean; whys: (lines: string[]) => ReactNode }) {
+  const fiveWhys = a.reasons.length > 0 && a.reasons[0]!.startsWith('Problem:');
+  return (
+    <div className="answer">
+      <p className="finding">{a.answer}</p>
+      {a.reasons.length > 0 &&
+        (fiveWhys ? (
+          whys(a.reasons)
+        ) : (
+          <ul className="plain">
+            {a.reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        ))}
+      {a.assumptions.length > 0 && (
+        <details>
+          <summary>
+            Rests on {a.assumptions.length} assumption{a.assumptions.length === 1 ? '' : 's'}
+          </summary>
+          <ul className="plain">
+            {a.assumptions.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="muted small">
+        Asked {a.asOf}
+        {stale ? ' (time has moved on: ask again)' : ''}. {a.reach}
+      </p>
+    </div>
+  );
+}
+
+/** Ask something new: pick a kind of question, fill in what it needs. */
+function AskNew({
+  recipe,
+  world,
+  onAsk,
+  onKeep,
+  kept,
+}: {
+  recipe: Recipe;
+  world: World;
+  onAsk: (q: Question, keep: boolean) => void;
+  onKeep: (q: Question) => void;
+  kept: Question[];
+}) {
+  const items = boughtItems(recipe);
+  const [kind, setKind] = useState<Question['ask']>('ready-by');
+  const [time, setTime] = useState('');
+  const [item, setItem] = useState(items[0]?.id ?? '');
+  const [problem, setProblem] = useState<string | null>(null);
+  const needs = CATALOGUE.find((c) => c.ask === kind)?.needs;
+
+  const build = (): Question | undefined => {
+    if (kind === 'ready-by') {
+      try {
+        if (worldTime(recipe, time, world.time) < world.time) throw new Error(`${time} has already passed.`);
+      } catch (e) {
+        setProblem(e instanceof Error ? e.message : String(e));
+        return undefined;
+      }
+      return { ask: 'ready-by', by: time.trim() };
+    }
+    if (kind === 'runs-out') return { ask: 'runs-out', item };
+    return { ask: kind } as Question;
+  };
+
+  const go = (keep: boolean) => {
+    setProblem(null);
+    const q = build();
+    if (!q) return;
+    if (keep && !kept.some((k) => key(k) === key(q))) onKeep(q);
+    onAsk(q, keep);
+  };
+
+  return (
+    <form
+      className="ask-new"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(true);
+      }}
+    >
+      <h4>Ask something new</h4>
+      <select value={kind} onChange={(e) => setKind(e.target.value as Question['ask'])} aria-label="Kind of question">
+        {CATALOGUE.filter((c) => c.ask !== 'runs-out' || items.length > 0).map((c) => (
+          <option key={c.ask} value={c.ask}>
+            {c.title}
+          </option>
+        ))}
+      </select>
+      {needs === 'time' && (
+        <input
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          placeholder={recipe.now.date ? '2026-12-12 08:00 or sat 08:00' : 'sat 08:00'}
+          aria-label="Ready by when"
+        />
+      )}
+      {needs === 'item' && (
+        <select value={item} onChange={(e) => setItem(e.target.value)} aria-label="Which item">
+          {items.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.label}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className="row">
+        <button type="submit" title="Ask, and keep the question with the recipe (Save writes it into the file)">
+          Ask and keep
+        </button>
+        <button type="button" className="quiet" onClick={() => go(false)}>
+          Just ask
+        </button>
+      </div>
+      {problem && <p className="problem">{problem}</p>}
+    </form>
+  );
+}

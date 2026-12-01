@@ -33,6 +33,11 @@
 
   "machines": [{ "id": "cnc", "label": "CNC router", "running": { "makes": "routed" } }],
 
+  "ask": [
+    { "ask": "ready-by", "by": "2026-12-12 08:00" },
+    { "ask": "runs-out", "item": "plank" }
+  ],
+
   "assumed": [
     { "at": "steps.blank.uses.plank", "note": "Four blanks from a plank, if the timber is clean.", "range": [0.25, 0.34] },
     { "at": "steps.sanded.work.time", "note": "Not timed yet; a guess from the last batch." },

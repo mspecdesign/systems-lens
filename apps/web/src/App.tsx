@@ -1,14 +1,15 @@
 import { forecast, trace, type Input, type World } from '@systems-lens/engine';
 import { fromRecipe, builtIn, nextStop, slug, type Scenario } from './scenarios';
-import { loadOpened, openFile, saveFile, storeOpened } from './files';
-import type { Problem, Recipe } from '@systems-lens/authoring';
+import { loadOpened, loadQuestions, openFile, saveFile, storeOpened, storeQuestions } from './files';
+import type { Problem, Question, Recipe } from '@systems-lens/authoring';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { layout, loadPositions, savePositions, type Point, type Positions } from './layout';
 import { MapView, type Highlight } from './MapView';
-import { Panel } from './Panel';
+import { Panel, type QuestionProps } from './Panel';
 import { useSimulation } from './useSimulation';
 
 const CHOICE_KEY = 'systems-lens.scenario';
+const DEFAULT_QUESTIONS: Question[] = [{ ask: 'finish' }, { ask: 'holding-up' }];
 
 export function App() {
   const [opened, setOpened] = useState<Recipe[]>(loadOpened);
@@ -21,6 +22,7 @@ export function App() {
     }
   });
   const [problems, setProblems] = useState<{ file: string; list: Problem[] } | null>(null);
+  const [asks, setAsks] = useState<Record<string, Question[]>>(loadQuestions);
   const [dragging, setDragging] = useState(false);
 
   const scenario = scenarios.find((s) => s.id === id) ?? scenarios[0]!;
@@ -41,7 +43,12 @@ export function App() {
     const next = [...opened.filter((r) => slug(r.name) !== slug(result.recipe.name)), result.recipe];
     setOpened(next);
     storeOpened(next);
-    choose(fromRecipe(result.recipe).id);
+    const id = fromRecipe(result.recipe).id;
+    // The file's own questions win over any kept here for an earlier copy.
+    const { [id]: _earlier, ...rest } = asks;
+    setAsks(rest);
+    storeQuestions(rest);
+    choose(id);
   };
 
   const close = () => {
@@ -52,6 +59,19 @@ export function App() {
   };
 
   const isOpened = !builtIn.some((s) => s.id === scenario.id);
+
+  // The questions kept with this recipe: as changed here, else as written in the file, else the two everyone asks.
+  const kept = asks[scenario.id] ?? scenario.recipe?.ask ?? DEFAULT_QUESTIONS;
+  const setKept = (next: Question[]) => {
+    const all = { ...asks, [scenario.id]: next };
+    setAsks(all);
+    storeQuestions(all);
+  };
+  const questions: QuestionProps = {
+    kept,
+    onKeep: (q) => setKept([...kept, q]),
+    onForget: (i) => setKept(kept.filter((_, k) => k !== i)),
+  };
 
   return (
     <div
@@ -76,14 +96,25 @@ export function App() {
         scenario={scenario}
         scenarios={scenarios}
         onChoose={choose}
-        files={<FileControls scenario={scenario} onOpen={open} onClose={isOpened ? close : undefined} />}
+        questions={questions}
+        files={<FileControls scenario={scenario} kept={kept} onOpen={open} onClose={isOpened ? close : undefined} />}
       />
       {problems && <ProblemList file={problems.file} problems={problems.list} onDismiss={() => setProblems(null)} />}
     </div>
   );
 }
 
-function FileControls({ scenario, onOpen, onClose }: { scenario: Scenario; onOpen: (f: File) => void; onClose?: () => void }) {
+function FileControls({
+  scenario,
+  kept,
+  onOpen,
+  onClose,
+}: {
+  scenario: Scenario;
+  kept: Question[];
+  onOpen: (f: File) => void;
+  onClose?: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="group" role="group" aria-label="Recipe file">
@@ -102,7 +133,7 @@ function FileControls({ scenario, onOpen, onClose }: { scenario: Scenario; onOpe
         }}
       />
       {scenario.recipe && (
-        <button onClick={() => saveFile(scenario.recipe!, slug(scenario.recipe!.name))} title="Save this recipe as a file">
+        <button onClick={() => saveFile({ ...scenario.recipe!, ask: kept }, slug(scenario.recipe!.name))} title="Save this recipe, with its questions, as a file">
           Save
         </button>
       )}
@@ -141,11 +172,13 @@ function Workspace({
   scenarios,
   onChoose,
   files,
+  questions,
 }: {
   scenario: Scenario;
   scenarios: Scenario[];
   onChoose: (id: string) => void;
   files: ReactNode;
+  questions: QuestionProps;
 }) {
   const { world, speed, setSpeed, apply, reset } = useSimulation(scenario.start, scenario.model, scenario.dt, scenario.speeds[1]?.value ?? 1);
   const [layerId, setLayerId] = useState(scenario.layers[0]!.id);
@@ -283,7 +316,7 @@ function Workspace({
           onSelect={setSelected}
           onMove={move}
         />
-        <Panel world={world} scenario={scenario} selected={selected} onInput={input} />
+        <Panel world={world} scenario={scenario} selected={selected} onInput={input} questions={questions} />
       </main>
     </div>
   );

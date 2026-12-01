@@ -1,17 +1,27 @@
 import { getNode, resolve, type Input, type World } from '@systems-lens/engine';
-import { useState, type ReactNode } from 'react';
+import type { Question } from '@systems-lens/authoring';
+import type { ReactNode } from 'react';
+import { Questions } from './Questions';
 import { jobState, type Scenario } from './scenarios';
 import { STATUS_LABEL } from './style';
+
+/** The questions kept with the recipe, and how to keep or forget one. */
+export interface QuestionProps {
+  kept: Question[];
+  onKeep: (q: Question) => void;
+  onForget: (index: number) => void;
+}
 
 interface Props {
   world: World;
   scenario: Scenario;
   selected: string | null;
   onInput: (...inputs: Input[]) => void;
+  questions?: QuestionProps;
 }
 
-export function Panel({ world, scenario, selected, onInput }: Props) {
-  if (!selected || !world.nodes.some((n) => n.id === selected)) return <Overview world={world} scenario={scenario} />;
+export function Panel({ world, scenario, selected, onInput, questions }: Props) {
+  if (!selected || !world.nodes.some((n) => n.id === selected)) return <Overview world={world} scenario={scenario} questions={questions} />;
 
   const node = getNode(world, selected);
   const label = typeof node.attrs.label === 'string' ? node.attrs.label : node.id;
@@ -63,21 +73,15 @@ export function Panel({ world, scenario, selected, onInput }: Props) {
   );
 }
 
-function Overview({ world, scenario }: { world: World; scenario: Scenario }) {
-  const [finish, setFinish] = useState<{ at: number; text: string; why?: string[] } | null>(null);
-  const [working, setWorking] = useState(false);
-  const ask = () => {
-    setWorking(true);
-    // Let the button repaint before the simulation runs.
-    setTimeout(() => {
-      setFinish({ at: world.time, ...scenario.forecastFinish!(world) });
-      setWorking(false);
-    }, 20);
-  };
-
+function Overview({ world, scenario, questions }: { world: World; scenario: Scenario; questions?: QuestionProps }) {
   return (
     <aside className="panel">
       <h2>Overview</h2>
+      {scenario.recipe && questions && (
+        <Section title="Questions">
+          <Questions recipe={scenario.recipe} world={world} {...questions} whys={(lines) => <Lines lines={lines} />} />
+        </Section>
+      )}
       {scenario.overview(world).map((s) => (
         <Section key={s.title} title={s.title}>
           <ul className="plain">
@@ -87,23 +91,6 @@ function Overview({ world, scenario }: { world: World; scenario: Scenario }) {
           </ul>
         </Section>
       ))}
-      {scenario.forecastFinish && (
-        <Section title="When will it be done?">
-          <button onClick={ask} disabled={working}>
-            {working ? 'Running it forward…' : 'Run it forward'}
-          </button>
-          {finish && (
-            <>
-              <p className="finding">
-                {finish.text}
-                {finish.at !== world.time && <span className="muted"> (as of {scenario.clock({ ...world, time: finish.at })})</span>}
-              </p>
-              {finish.why && finish.why.length > 0 && <Lines lines={finish.why} />}
-              <p className="muted small">If nothing changes and the assumptions hold.</p>
-            </>
-          )}
-        </Section>
-      )}
       <p className="hint">Click a node to see its state and why. Drag to move it.</p>
     </aside>
   );

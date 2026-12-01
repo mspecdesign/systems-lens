@@ -34,11 +34,11 @@ export function amount(value: number, unit?: string): string {
 }
 
 /** How much of a quantity there is anywhere in the world: piles, benches, machines. */
-const total = (world: World, quantity: string) => world.nodes.reduce((t, n) => t + (n.stocks[quantity] ?? 0), 0);
+export const total = (world: World, quantity: string) => world.nodes.reduce((t, n) => t + (n.stocks[quantity] ?? 0), 0);
 
-const labelOf = (recipe: Recipe, item: string) => recipe.items.find((i) => i.id === item)?.label ?? item;
-const soft = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-const plural = (s: string) => (s.endsWith('s') ? s : `${s}s`);
+export const labelOf = (recipe: Recipe, item: string) => recipe.items.find((i) => i.id === item)?.label ?? item;
+export const soft = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+export const plural = (s: string) => (s.endsWith('s') ? s : `${s}s`);
 
 export function done(recipe: Recipe, world: World): number {
   return Math.floor((getNode(world, ids.order).stocks[recipe.deliver.item] ?? 0) + 1e-6);
@@ -161,7 +161,7 @@ export function finish(recipe: Recipe, world: World, horizonDays = 90): Finish {
 }
 
 /** The node that makes the delivered item: its bench, or the first machine running it. */
-function deliveringNode(recipe: Recipe, world: World): string {
+export function deliveringNode(recipe: Recipe, world: World): string {
   const item = recipe.deliver.item;
   const bench = ids.station(item);
   if (world.nodes.some((n) => n.id === bench)) return bench;

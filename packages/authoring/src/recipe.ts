@@ -27,7 +27,21 @@ export interface Recipe {
    * matters is often the most useful thing to go and find out.
    */
   assumed?: Assumption[];
+  /** Questions kept with the recipe, to be asked again whenever it's opened. */
+  ask?: Question[];
 }
+
+/**
+ * A question, as data: what's asked and what it's asked about. Times are written as a date
+ * ("2026-12-12 08:00", needs `now.date`) or as the next weekday ("sat 08:00").
+ */
+export type Question =
+  | { ask: 'finish' }
+  | { ask: 'ready-by'; by: string }
+  | { ask: 'runs-out'; item: string }
+  | { ask: 'holding-up' };
+
+export const QUESTION_KINDS = ['finish', 'ready-by', 'runs-out', 'holding-up'] as const;
 
 /**
  * A guessed value, pointed at by where it lives: the list, the id (a step's id is the item it
@@ -107,4 +121,27 @@ export function dayIndexes(days: Person['around'][number]['days']): number[] {
 
 export function dayIndex(day: Day): number {
   return DAYS.indexOf(day);
+}
+
+/**
+ * A written time as world time (seconds since the recipe's "now"). A date needs the recipe's
+ * `now.date`; a weekday means the next one at or after `from` (world time).
+ */
+export function worldTime(recipe: Pick<Recipe, 'now'>, text: string, from = 0): number {
+  const start = clockTime(recipe.now.time);
+  const dated = /^\s*(\d{4}-\d{2}-\d{2})(?:[ T]+(\d{1,2}:\d{2}))?\s*$/.exec(text);
+  if (dated) {
+    if (!recipe.now.date) throw new Error(`"${text}" is a date, but the recipe doesn't say what today's date is (now.date). Use a weekday, like "sat 08:00".`);
+    const day = Date.parse(`${dated[1]}T00:00:00Z`);
+    if (Number.isNaN(day)) throw new Error(`Can't read the date "${dated[1]}"`);
+    return (day - Date.parse(`${recipe.now.date}T00:00:00Z`)) / 1000 + clockTime(dated[2] ?? '00:00') - start;
+  }
+  const weekday = /^\s*(mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:\s+(\d{1,2}:\d{2}))?\s*$/i.exec(text);
+  if (weekday) {
+    const target = DAYS.indexOf(weekday[1]!.toLowerCase() as Day) * 86400 + clockTime(weekday[2] ?? '00:00');
+    const week = 7 * 86400;
+    const nowInWeek = (dayIndex(recipe.now.day) * 86400 + start + from) % week;
+    return from + ((((target - nowInWeek) % week) + week) % week);
+  }
+  throw new Error(`Can't read "${text}" as a time. Write a date like "2026-12-12 08:00" or a weekday like "sat 08:00".`);
 }

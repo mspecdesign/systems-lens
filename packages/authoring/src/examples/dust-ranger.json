@@ -78,6 +78,11 @@
     { "id": "h2s-1", "label": "H2S 1", "running": { "makes": "lower-housing", "left": "12h26m" } }
   ],
 
+  "ask": [
+    { "ask": "runs-out", "item": "petg" },
+    { "ask": "finish" }
+  ],
+
   "assumed": [
     { "at": "now.time", "note": "\"Sunday afternoon\"." },
     { "at": "items.petg.onHand", "note": "About 5 kg loaded across 11 part-used spools, on top of the 12 kg new.", "range": [14000, 20000] },
