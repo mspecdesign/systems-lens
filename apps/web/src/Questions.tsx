@@ -183,9 +183,22 @@ function AskNew({
   const [time, setTime] = useState('');
   const [item, setItem] = useState(items[0]?.id ?? '');
   const [problem, setProblem] = useState<string | null>(null);
+  const [count, setCount] = useState('');
   const needs = CATALOGUE.find((c) => c.ask === kind)?.needs;
+  const counts = kind === 'finish' || kind === 'ready-by';
 
   const build = (): Question | undefined => {
+    // "How many": blank means the whole order.
+    let n: number | undefined;
+    if (counts && count.trim() !== '') {
+      n = Number(count);
+      if (!Number.isInteger(n) || n < 1 || n > recipe.deliver.quantity) {
+        setProblem(`How many: a whole number from 1 to ${recipe.deliver.quantity}, or blank for all.`);
+        return undefined;
+      }
+    }
+    const some = n !== undefined && n < recipe.deliver.quantity ? { count: n } : {};
+    if (kind === 'finish') return { ask: 'finish', ...some };
     if (kind === 'ready-by') {
       try {
         if (worldTime(recipe, time, world.time) < world.time) throw new Error(`${time} has already passed.`);
@@ -193,7 +206,7 @@ function AskNew({
         setProblem(e instanceof Error ? e.message : String(e));
         return undefined;
       }
-      return { ask: 'ready-by', by: time.trim() };
+      return { ask: 'ready-by', by: time.trim(), ...some };
     }
     if (kind === 'runs-out') return { ask: 'runs-out', item };
     return { ask: kind } as Question;
@@ -230,6 +243,9 @@ function AskNew({
           placeholder={recipe.now.date ? '2026-12-12 08:00 or sat 08:00' : 'sat 08:00'}
           aria-label="Ready by when"
         />
+      )}
+      {counts && (
+        <input value={count} onChange={(e) => setCount(e.target.value)} placeholder={`how many (blank: all ${recipe.deliver.quantity})`} aria-label="How many" />
       )}
       {needs === 'item' && (
         <select value={item} onChange={(e) => setItem(e.target.value)} aria-label="Which item">

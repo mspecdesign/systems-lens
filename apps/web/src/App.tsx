@@ -180,7 +180,7 @@ function Workspace({
   files: ReactNode;
   questions: QuestionProps;
 }) {
-  const { world, speed, setSpeed, apply, reset } = useSimulation(scenario.start, scenario.model, scenario.dt, scenario.speeds[1]?.value ?? 1);
+  const { world, speed, setSpeed, apply, reset } = useSimulation(scenario.start, scenario.model, scenario.dt, scenario.speeds[1]?.value ?? 1, scenario.scheduled);
   const [layerId, setLayerId] = useState(scenario.layers[0]!.id);
   const [drivers, setDrivers] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);

@@ -8,6 +8,7 @@ import {
   type Link,
   type Model,
   type Node,
+  type TimedInput,
   type World,
 } from '@systems-lens/engine';
 import {
@@ -15,7 +16,9 @@ import {
   assumptions,
   build,
   clock as weekClock,
+  controlPanels,
   cuttingBoards,
+  deliveries,
   duration,
   dustRanger,
   ids,
@@ -46,6 +49,8 @@ export interface Scenario {
   label: string;
   /** The document it was built from, if any: what Save writes out. */
   recipe?: Recipe;
+  /** Inputs that land at a world time as the clock runs: orders arriving at their ETAs. */
+  scheduled?: TimedInput[];
   start: () => World;
   model: Model;
   /** Tick size in seconds: a minute suits a job shop; a second suits machinery. */
@@ -151,6 +156,7 @@ export function fromRecipe(recipe: Recipe, extra: Partial<Scenario> = {}): Scena
     id: `recipe:${slug(recipe.name)}`,
     label: recipe.name,
     recipe,
+    scheduled: deliveries(recipe),
     start: () => build(recipe),
     model: {},
     dt: 60,
@@ -200,4 +206,8 @@ const dustRangerScenario = fromRecipe(dustRanger, {
 });
 
 /** The recipes that come with the app. Opened recipes join these at run time. */
-export const builtIn: Scenario[] = [dustRangerScenario, fromRecipe(cuttingBoards, { label: 'Example: market cutting boards' })];
+export const builtIn: Scenario[] = [
+  dustRangerScenario,
+  fromRecipe(cuttingBoards, { label: 'Example: market cutting boards' }),
+  fromRecipe(controlPanels, { label: 'Example: control panels (supply)' }),
+];

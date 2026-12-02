@@ -81,6 +81,26 @@ export function readRecipe(data: unknown): Read {
     text(i, 'note', `${at}.note`, say);
     text(i, 'unit', `${at}.unit`, say);
     count(i.onHand, `${at}.onHand`, 'What is on hand', say);
+    if (i.supply !== undefined) {
+      if (!isObject(i.supply)) return say(`${at}.supply`, 'Supply is { "leadTime": "6w", "ordered": [{ "quantity": 4, "eta": "2026-12-09" }] }.');
+      const supply = i.supply;
+      if (supply.leadTime !== undefined) duration(supply.leadTime, `${at}.supply.leadTime`, say);
+      if (supply.ordered !== undefined) {
+        if (!Array.isArray(supply.ordered)) return say(`${at}.supply.ordered`, 'Orders are a list: [{ "quantity": 4, "eta": "2026-12-09" }].');
+        supply.ordered.forEach((o, k) => {
+          const w = `${at}.supply.ordered.${k}`;
+          if (!isObject(o)) return say(w, 'Each order is { "quantity": 4, "eta": "2026-12-09" }.');
+          count(o.quantity, `${w}.quantity`, 'How many are on order', say, true);
+          if (typeof o.eta !== 'string') return say(`${w}.eta`, 'Say when it lands: "2026-12-09" or "wed 10:00".');
+          try {
+            if (isObject(r.now) && typeof r.now.time === 'string' && worldTime({ now: r.now } as Pick<Recipe, 'now'>, o.eta) < 0)
+              say(`${w}.eta`, `${o.eta} is before now. If it has landed, add it to what's on hand.`);
+          } catch (e) {
+            say(`${w}.eta`, e instanceof Error ? e.message : String(e));
+          }
+        });
+      }
+    }
   });
 
   steps.forEach((s, n) => {
@@ -234,6 +254,11 @@ export function readRecipe(data: unknown): Read {
         }
         if (q.ask === 'runs-out' && (typeof q.item !== 'string' || !bought.includes(q.item)))
           say(`${at}.item`, `"Runs out" asks about something bought: one of ${bought.join(', ') || '(none)'}.`);
+        if ((q.ask === 'finish' || q.ask === 'ready-by') && q.count !== undefined) {
+          const total = isObject(r.deliver) && typeof r.deliver.quantity === 'number' ? r.deliver.quantity : Infinity;
+          if (typeof q.count !== 'number' || !Number.isInteger(q.count) || q.count < 1 || q.count > total)
+            say(`${at}.count`, `How many: a whole number from 1 to ${total} (the order).`);
+        }
       });
   }
 

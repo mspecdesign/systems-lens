@@ -1,4 +1,4 @@
-import { applyInput, tick, type Input, type Model, type World } from '@systems-lens/engine';
+import { applyInput, tick, type Input, type Model, type TimedInput, type World } from '@systems-lens/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_TICKS_PER_FRAME } from './style';
 
@@ -6,8 +6,10 @@ import { MAX_TICKS_PER_FRAME } from './style';
  * Runs the engine in the browser: real time x speed becomes whole ticks of `dt` seconds, each
  * animation frame. The renderer only reads the world; inputs go through `apply`, like any other feed.
  */
-export function useSimulation(start: () => World, model: Model, dt = 1, initialSpeed = 1) {
+export function useSimulation(start: () => World, model: Model, dt = 1, initialSpeed = 1, scheduled: TimedInput[] = []) {
   const [world, setWorld] = useState(start);
+  // Scheduled inputs not yet applied, soonest first (orders landing at their ETAs).
+  const pending = useRef([...scheduled].sort((a, b) => a.at - b.at));
   const [speed, setSpeed] = useState(initialSpeed);
   const worldRef = useRef(world);
   const speedRef = useRef(speed);
@@ -25,7 +27,10 @@ export function useSimulation(start: () => World, model: Model, dt = 1, initialS
       if (ticks > 0) {
         owed = ticks > MAX_TICKS_PER_FRAME ? 0 : owed - ticks * dt;
         let w = worldRef.current;
-        for (let i = 0; i < Math.min(ticks, MAX_TICKS_PER_FRAME); i++) w = tick(w, dt, model);
+        for (let i = 0; i < Math.min(ticks, MAX_TICKS_PER_FRAME); i++) {
+          while (pending.current.length && pending.current[0]!.at <= w.time) w = applyInput(w, pending.current.shift()!.input);
+          w = tick(w, dt, model);
+        }
         worldRef.current = w;
         setWorld(w);
       }
@@ -48,10 +53,11 @@ export function useSimulation(start: () => World, model: Model, dt = 1, initialS
   }, []);
 
   const reset = useCallback(() => {
+    pending.current = [...scheduled].sort((a, b) => a.at - b.at);
     const fresh = start();
     worldRef.current = fresh;
     setWorld(fresh);
-  }, [start]);
+  }, [start, scheduled]);
 
   return { world, speed, setSpeed, apply, reset };
 }

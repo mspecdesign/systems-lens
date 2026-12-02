@@ -2,6 +2,7 @@ import { DAY, applyInput, getNode, step, timeInState, until, type TimedInput, ty
 import { ids } from './compile';
 import { duration, whys } from './explain';
 import { worldTime, type Question, type Recipe } from './recipe';
+import { SUPPLY_HORIZON_DAYS, critical, deliveries, orderByAnswer } from './supply';
 import { ahead, amount, assumptions, deliveringNode, done, finish, labelOf, materials, plural, soft, total, when, whenAt } from './status';
 
 /**
@@ -36,6 +37,8 @@ export const CATALOGUE: { ask: Question['ask']; title: string; needs?: 'time' | 
   { ask: 'holding-up', title: "What's holding it up right now?" },
   { ask: 'limits', title: 'What limits output?' },
   { ask: 'cover', title: 'Which supply is it most exposed to?' },
+  { ask: 'order-by', title: 'When does each part need ordering by?' },
+  { ask: 'critical', title: 'Which part sets the finish date?' },
 ];
 
 /** The items a "runs out" question can ask about: what's bought, not made. */
@@ -46,12 +49,11 @@ export function boughtItems(recipe: Recipe): { id: string; label: string }[] {
 
 /** The question in words, as a person would ask it (`from`: the world time it's asked at). */
 export function phrase(recipe: Recipe, q: Question, from = 0): string {
-  const order = `all ${recipe.deliver.quantity} ${plural(soft(labelOf(recipe, recipe.deliver.item)))}`;
   switch (q.ask) {
     case 'finish':
-      return `When will ${order} be done?`;
+      return `When will ${some(recipe, q.count)} be done?`;
     case 'ready-by':
-      return `Will ${order} be ready by ${readable(recipe, q.by, from)}?`;
+      return `Will ${some(recipe, q.count)} be ready by ${readable(recipe, q.by, from)}?`;
     case 'runs-out':
       return `When does the ${soft(labelOf(recipe, q.item))} run out?`;
     case 'holding-up':
@@ -60,20 +62,33 @@ export function phrase(recipe: Recipe, q: Question, from = 0): string {
       return 'What limits output?';
     case 'cover':
       return 'Which supply is the order most exposed to?';
+    case 'order-by':
+      return 'When does each part need ordering by?';
+    case 'critical':
+      return 'Which part sets the finish date?';
   }
+}
+
+/** "all 14 pump starters", or "4 of the 14 pump starters". */
+function some(recipe: Recipe, count?: number): string {
+  const what = plural(soft(labelOf(recipe, recipe.deliver.item)));
+  return count !== undefined && count < recipe.deliver.quantity ? `${count} of the ${recipe.deliver.quantity} ${what}` : `all ${recipe.deliver.quantity} ${what}`;
 }
 
 /** Answer a question about the world as it stands, looking at most `horizonDays` ahead. */
 export function answer(recipe: Recipe, world: World, q: Question, horizonDays = 90, inputs: TimedInput[] = []): Answer {
   const base = { question: phrase(recipe, q, world.time), assumptions: assumptions(recipe), asOf: when(recipe, world) };
+  const extra = inputs;
+  // Orders already placed land at their ETAs in every run.
+  inputs = [...deliveries(recipe), ...inputs];
   const looked = `Looked up to ${horizonDays} days ahead, if nothing changes and the assumptions hold.`;
   switch (q.ask) {
     case 'finish': {
-      const f = finish(recipe, world, horizonDays, inputs);
+      const f = finish(recipe, world, horizonDays, inputs, q.count);
       return { ...base, answer: f.text, reasons: f.whys, reach: looked, ...(f.at !== undefined ? { at: world.time + f.at } : {}) };
     }
     case 'ready-by':
-      return { ...base, ...readyBy(recipe, world, q.by, horizonDays, inputs) };
+      return { ...base, ...readyBy(recipe, world, q.by, horizonDays, inputs, q.count) };
     case 'runs-out':
       return { ...base, ...runsOut(recipe, world, q.item, horizonDays, inputs), reach: looked };
     case 'holding-up':
@@ -82,8 +97,14 @@ export function answer(recipe: Recipe, world: World, q: Question, horizonDays = 
       return { ...base, ...limits(recipe, world, inputs) };
     case 'cover':
       return { ...base, ...cover(recipe, world, inputs) };
+    case 'order-by':
+      return { ...base, ...orderByAnswer(recipe, world, extra), reach: supplyReach };
+    case 'critical':
+      return { ...base, ...critical(recipe, world, extra), reach: supplyReach };
   }
 }
+
+const supplyReach = `Looked up to ${SUPPLY_HORIZON_DAYS} days ahead, if nothing changes, the lead times hold and the assumptions hold.`;
 
 // ---------------------------------------------------------------- What limits output? (time in state)
 
@@ -157,7 +178,13 @@ function limits(recipe: Recipe, world: World, inputs: TimedInput[]): Pick<Answer
   }
   else if (busiest && rate(busiest) >= 0.85) answer = `${busiest.label}'s time: busy ${pct(busiest.busy, busiest.present)} of the hours they're there.`;
   else if (machineTime > 0 && runningTime / machineTime >= 0.85) answer = `The machines: running ${pct(runningTime, machineTime)} of the time.`;
-  else answer = 'Nothing stands out: no one cause loses much time.';
+  else {
+    // Neither the machines nor the people: something they're waiting on. Say what, from the end of the run.
+    const chain = whys(r.world, deliveringNode(recipe, r.world));
+    const root = chain.length > 1 ? chain[chain.length - 1]!.replace(/^\d+\. Why\? /, '').replace(/\s+<- \w+ cause$/, '') : undefined;
+    const who = busiest ? ` ${busiest.label} is busy only ${pct(busiest.busy, busiest.present)} of the hours they're there.` : '';
+    answer = root ? `Not the work itself:${who} What holds it up: ${root.charAt(0).toLowerCase()}${root.slice(1)}` : `Nothing stands out: no one cause loses much time.${who}`;
+  }
   return { answer, reasons: lines, reach };
 }
 
@@ -214,10 +241,18 @@ function cover(recipe: Recipe, world: World, inputs: TimedInput[]): Pick<Answer,
   return { answer, reasons: results.map(line), reach };
 }
 
-function readyBy(recipe: Recipe, world: World, by: string, horizonDays: number, inputs: TimedInput[]): Pick<Answer, 'answer' | 'reasons' | 'reach' | 'at' | 'ready'> {
+function readyBy(
+  recipe: Recipe,
+  world: World,
+  by: string,
+  horizonDays: number,
+  inputs: TimedInput[],
+  count = recipe.deliver.quantity,
+): Pick<Answer, 'answer' | 'reasons' | 'reach' | 'at' | 'ready'> {
   const deadline = worldTime(recipe, by, world.time);
-  const target = recipe.deliver.quantity;
+  const target = count;
   const what = plural(soft(labelOf(recipe, recipe.deliver.item)));
+  const howMany = target < recipe.deliver.quantity ? `${target} of the ${recipe.deliver.quantity} ${what} are` : `All ${target} ${what} are`;
   const complete = (w: World) => done(recipe, w) >= target;
   const window = Math.max(0, deadline - world.time);
   const r = until(world, {}, complete, { horizon: window, inputs: ahead(inputs, world) });
@@ -226,7 +261,7 @@ function readyBy(recipe: Recipe, world: World, by: string, horizonDays: number, 
   if (r.at !== undefined) {
     const spare = window - r.at;
     return {
-      answer: `Yes. All ${target} ${what} are done ${when(recipe, world, world.time + r.at)}, ${spare < 2 * DAY ? duration(spare) : `${Math.round(spare / DAY)} days`} before.`,
+      answer: `Yes. ${howMany} done ${when(recipe, world, world.time + r.at)}, ${spare < 2 * DAY ? duration(spare) : `${Math.round(spare / DAY)} days`} before.`,
       reasons: [],
       reach,
       at: world.time + r.at,
@@ -235,10 +270,10 @@ function readyBy(recipe: Recipe, world: World, by: string, horizonDays: number, 
   }
   // Not by then: how far it gets, why, and when it would be done.
   const byThen = done(recipe, r.world);
-  const later = finish(recipe, r.world, horizonDays, inputs);
+  const later = finish(recipe, r.world, horizonDays, inputs, target);
   const late = later.at === undefined ? '' : ` It would be done ${when(recipe, world, r.world.time + later.at)}, ${lateBy(deadline, r.world.time + later.at)} late.`;
   return {
-    answer: `No. ${byThen} of ${target} ${what} are done by ${when(recipe, world, deadline)}.${late}`,
+    answer: `No. ${Math.min(byThen, target)} of ${target} ${what} are done by ${when(recipe, world, deadline)}.${late}`,
     reasons: whys(r.world, deliveringNode(recipe, r.world)),
     reach,
     ...(later.at !== undefined ? { at: r.world.time + later.at } : {}),

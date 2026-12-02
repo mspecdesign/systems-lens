@@ -1,0 +1,37 @@
+{
+  "name": "Control panel build",
+  "note": "A made-up example, not a real job: six control panels built by one technician, where the question is supply. Enclosures are on order, controllers have a long lead time, relays a short one.",
+  "now": { "day": "wed", "time": "08:00", "date": "2026-12-02" },
+  "deliver": { "item": "panel", "quantity": 6 },
+
+  "items": [
+    { "id": "panel", "label": "Control panel" },
+    { "id": "enclosure", "label": "Enclosure", "onHand": 2, "supply": { "leadTime": "3w", "ordered": [{ "quantity": 4, "eta": "2026-12-16" }] } },
+    { "id": "controller", "label": "Controller", "onHand": 1, "supply": { "leadTime": "6w" } },
+    { "id": "relay", "label": "Relay", "onHand": 20, "supply": { "leadTime": "5d" } },
+    { "id": "cable", "label": "Cable kit", "onHand": 8 },
+    { "id": "harness", "label": "Harness", "onHand": 0 },
+    { "id": "wired", "label": "Wired panel", "onHand": 0 }
+  ],
+
+  "steps": [
+    { "makes": "panel", "label": "Test and sign off", "uses": { "wired": 1 }, "work": { "by": "tech", "time": "1h" } },
+    { "makes": "wired", "label": "Wire panel", "uses": { "enclosure": 1, "controller": 1, "relay": 4, "harness": 1 }, "work": { "by": "tech", "time": "3h" } },
+    { "makes": "harness", "label": "Make harness", "uses": { "cable": 1 }, "work": { "by": "tech", "time": "1h30m" } }
+  ],
+
+  "people": [{ "id": "tech", "label": "The technician", "around": [{ "days": "weekdays", "from": "07:00", "to": "15:30" }] }],
+  "machines": [],
+
+  "ask": [
+    { "ask": "critical" },
+    { "ask": "order-by" },
+    { "ask": "finish", "count": 2 },
+    { "ask": "ready-by", "by": "2026-12-24 12:00" }
+  ],
+
+  "assumed": [
+    { "at": "steps.wired.work.time", "note": "Not timed yet; the first one will tell." },
+    { "at": "items.controller.supply.leadTime", "note": "The distributor's usual; overseas stock over Christmas could be longer." }
+  ]
+}

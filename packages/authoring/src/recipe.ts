@@ -3,7 +3,8 @@
  * what you deliver, what goes into one, how each thing is made, who or what does the work and
  * when they're around, and what's on hand. No engine words. `compile` turns it into inputs.
  *
- * Times are written as people write them: "13h30m", "16h", "7m", "45s". Clock times as "06:00".
+ * Times are written as people write them: "13h30m", "16h", "7m", "45s"; lead times as "10d" or
+ * "6w". Clock times as "06:00".
  */
 export interface Recipe {
   name: string;
@@ -36,14 +37,16 @@ export interface Recipe {
  * ("2026-12-12 08:00", needs `now.date`) or as the next weekday ("sat 08:00").
  */
 export type Question =
-  | { ask: 'finish' }
-  | { ask: 'ready-by'; by: string }
+  | { ask: 'finish'; count?: number }
+  | { ask: 'ready-by'; by: string; count?: number }
   | { ask: 'runs-out'; item: string }
   | { ask: 'holding-up' }
   | { ask: 'limits' }
-  | { ask: 'cover' };
+  | { ask: 'cover' }
+  | { ask: 'order-by' }
+  | { ask: 'critical' };
 
-export const QUESTION_KINDS = ['finish', 'ready-by', 'runs-out', 'holding-up', 'limits', 'cover'] as const;
+export const QUESTION_KINDS = ['finish', 'ready-by', 'runs-out', 'holding-up', 'limits', 'cover', 'order-by', 'critical'] as const;
 
 /**
  * A guessed value, pointed at by where it lives: the list, the id (a step's id is the item it
@@ -67,6 +70,15 @@ export interface Item {
   /** "g" for filament by weight; omit for counted parts. */
   unit?: string;
   onHand?: number;
+  /** Where more comes from: how long an order takes to land, and what's already on order. */
+  supply?: Supply;
+}
+
+export interface Supply {
+  /** From ordering to having it on the shelf: "10d", "6w". Absent: not known yet. */
+  leadTime?: string;
+  /** Orders already placed, each landing at a written time ("2026-12-09", "wed 10:00"). */
+  ordered?: { quantity: number; eta: string }[];
 }
 
 export interface Step {
@@ -102,9 +114,11 @@ const DAYS: Day[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 /** "13h30m" -> 48600. "7m", "45s", "1h0m36s" all work. */
 export function seconds(text: string): number {
-  const m = /^\s*(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*m)?\s*(?:(\d+(?:\.\d+)?)\s*s)?\s*$/i.exec(text);
-  if (!m || (!m[1] && !m[2] && !m[3])) throw new Error(`Can't read the duration "${text}"`);
-  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+  const n = '(\\d+(?:\\.\\d+)?)';
+  const m = new RegExp(`^\\s*(?:${n}\\s*w)?\\s*(?:${n}\\s*d)?\\s*(?:${n}\\s*h)?\\s*(?:${n}\\s*m)?\\s*(?:${n}\\s*s)?\\s*$`, 'i').exec(text);
+  if (!m || !m.slice(1).some((x) => x !== undefined)) throw new Error(`Can't read the duration "${text}"`);
+  const [w, d, h, min, s] = m.slice(1).map((x) => Number(x ?? 0));
+  return w! * 7 * 86400 + d! * 86400 + h! * 3600 + min! * 60 + s!;
 }
 
 /** "06:45" -> seconds into the day. */

@@ -2,7 +2,7 @@ import { DAY, getNode, summarise, until, type TimedInput, type World } from '@sy
 import { lookup } from './check';
 import { ids } from './compile';
 import { clock, duration, label, whys } from './explain';
-import { clockTime, dayIndex, type Recipe } from './recipe';
+import { clockTime, dayIndex, worldTime, type Recipe } from './recipe';
 
 /**
  * Where an order stands, in its own words, for any recipe: what's done, what's left to make,
@@ -23,6 +23,12 @@ export function when(recipe: Recipe, world: World, time = world.time): string {
     return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hh}:${mm}`;
   }
   return `${clock(world, time)}, day ${Math.floor((start + time) / DAY) + 1}`;
+}
+
+/** When a written time lands, said as written: a bare date reads as a date, "Wed 16 Dec", not "Wed 16 Dec 00:00". */
+export function landing(recipe: Recipe, written: string, from = 0): string {
+  const at = whenAt(recipe, worldTime(recipe, written, from));
+  return /^\s*\d{4}-\d{2}-\d{2}\s*$/.test(written) ? at.replace(/ 00:00$/, '') : at;
 }
 
 /** A world time said as a date, from the recipe alone (no world needed). */
@@ -76,8 +82,22 @@ export function progress(recipe: Recipe, world: World): string[] {
   const lines = [`${done(recipe, world)} of ${recipe.deliver.quantity} ${what} done.`];
   const left = toMake(recipe, world).filter((m) => m.left > 0 && m.item !== recipe.deliver.item);
   if (left.length) lines.push(`Still to make: ${left.map((m) => `${m.left} x ${soft(m.label)}`).join(', ')}.`);
-  for (const m of materials(recipe, world))
-    if (m.short > 1e-6) lines.push(`Short of ${soft(m.label)}: ${amount(m.onHand, m.unit)} on hand for ${amount(m.need, m.unit)} still needed (short ${amount(m.short, m.unit)}).`);
+  for (const m of materials(recipe, world)) {
+    if (m.short <= 1e-6) continue;
+    // What's on order and not landed yet counts against the shortfall.
+    const due = (recipe.items.find((i) => i.id === m.item)?.supply?.ordered ?? [])
+      .map((o) => ({ q: o.quantity, at: worldTime(recipe, o.eta), eta: o.eta }))
+      .filter((o) => o.at > world.time)
+      .sort((a, b) => a.at - b.at);
+    const coming = due.reduce((t, o) => t + o.q, 0);
+    const still = m.short - coming;
+    const order = coming > 0 ? ` and ${amount(coming, m.unit)} on order (next lands ${landing(recipe, due[0]!.eta)})` : '';
+    lines.push(
+      still > 1e-6
+        ? `Short of ${soft(m.label)}: ${amount(m.onHand, m.unit)} on hand${order} for ${amount(m.need, m.unit)} still needed (short ${amount(still, m.unit)}).`
+        : `Waiting on ${soft(m.label)}: ${amount(m.onHand, m.unit)} on hand${order} covers the ${amount(m.need, m.unit)} still needed.`,
+    );
+  }
   return lines;
 }
 
@@ -148,14 +168,15 @@ export interface Finish {
  * When will the order be done? Runs the real model forward until it is, or until the horizon. If it
  * stalls, says how far it got and why, from the step that makes the delivered item.
  */
-export function finish(recipe: Recipe, world: World, horizonDays = 90, inputs: TimedInput[] = []): Finish {
-  const target = recipe.deliver.quantity;
+export function finish(recipe: Recipe, world: World, horizonDays = 90, inputs: TimedInput[] = [], count = recipe.deliver.quantity): Finish {
+  const target = count;
   const complete = (w: World) => (getNode(w, ids.order).stocks[recipe.deliver.item] ?? 0) >= target - 1e-6;
   const r = until(world, {}, complete, { horizon: horizonDays * DAY, inputs: ahead(inputs, world) });
   const what = plural(soft(labelOf(recipe, recipe.deliver.item)));
+  const howMany = target < recipe.deliver.quantity ? `${target} of the ${recipe.deliver.quantity} ${what} are` : `All ${target} ${what} are`;
   if (r.at !== undefined) {
     const lead = r.at > 0 ? ` (${r.at < 2 * DAY ? duration(r.at) : `${Math.round(r.at / DAY)} days`} from now)` : '';
-    return { at: r.at, text: `All ${target} ${what} are done ${when(recipe, world, world.time + r.at)}${lead}.`, whys: [] };
+    return { at: r.at, text: `${howMany} done ${when(recipe, world, world.time + r.at)}${lead}.`, whys: [] };
   }
   const stuckAt = done(recipe, r.world);
   return {
