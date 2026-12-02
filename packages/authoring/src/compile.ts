@@ -16,8 +16,13 @@ export const ids = {
 
 /** Items move between piles, benches and machines freely; capacity is never the limit on a short walk. */
 const CARRY = 1000;
-/** A person's time can't be banked for long: about a minute. */
-const TIME_BUFFER = 60;
+/**
+ * A person's time can't be banked for long: ten minutes. It must hold at least two ticks' worth:
+ * each tick moves only what was held when it began, so a buffer of one tick fills on one tick and
+ * blocks the person on the next, and hands-on work runs at half speed. Ten minutes covers ticks up
+ * to five minutes long.
+ */
+const TIME_BUFFER = 600;
 
 /**
  * Turn a recipe into the inputs that build it from an empty world: definitions first, then nodes,

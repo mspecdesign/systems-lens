@@ -3,7 +3,8 @@ import { applyInput, createWorld, getNode, step, trace, until, validate, type Ti
 import { build, compile, dustRanger, filamentDelivery, ids, requirements, seconds, type Recipe } from '../src';
 
 const DAY = 86400;
-const finished = (w: World) => (getNode(w, ids.order).stocks.enclosure ?? 0) >= 100;
+// Continuous bench work leaves floating-point dust: 99.9999999 is done.
+const finished = (w: World) => (getNode(w, ids.order).stocks.enclosure ?? 0) >= 100 - 1e-6;
 const plentyOfFilament: TimedInput = { at: 0, input: { type: 'receive', nodeId: ids.stock('petg'), stocks: { petg: 500000 } } };
 const finishDay = (r: Recipe, inputs: TimedInput[] = [plentyOfFilament]) => {
   const { at } = until(build(r), {}, finished, { horizon: 60 * DAY, inputs });
@@ -68,12 +69,16 @@ describe('asking the order the real questions', () => {
     expect(finishDay(dustRanger, [])).toBeUndefined(); // and without the 60 kg, the order never finishes
   });
 
-  it('a delivery by the end of next weekend costs nothing; a week later costs days', { timeout: 60000 }, () => {
+  it('a delivery a week out costs about a day; two weeks out costs over a week', { timeout: 60000 }, () => {
     const unlimited = finishDay(dustRanger)!;
     expect(unlimited).toBeGreaterThan(25);
     expect(unlimited).toBeLessThan(40);
-    expect(finishDay(dustRanger, [filamentDelivery(7)])).toBeCloseTo(unlimited, 5);
-    expect(finishDay(dustRanger, [filamentDelivery(14)])!).toBeGreaterThan(unlimited + 3);
+    // With the 60 kg a week out, it finishes Wed 2 Dec: the day the real order finished.
+    const week = finishDay(dustRanger, [filamentDelivery(7)])!;
+    expect(week - unlimited).toBeGreaterThan(0.5);
+    expect(week - unlimited).toBeLessThan(2);
+    expect(Math.floor(week)).toBe(30);
+    expect(finishDay(dustRanger, [filamentDelivery(14)])!).toBeGreaterThan(unlimited + 5);
   });
 
   it('two printers on lids and three on lowers beats moving one either way', { timeout: 60000 }, () => {
@@ -100,4 +105,25 @@ describe('asking the order the real questions', () => {
       { kind: 'node', id: ids.person('shaun-home'), reason: 'absent' },
     ]);
   });
+});
+
+describe('hands-on work runs at full speed', () => {
+  // A 6-minute step, one person there 07:00-15:30, starting Wed 08:00: 7.5 h is 75 made.
+  const one: Recipe = {
+    name: 'One step',
+    now: { day: 'wed', time: '08:00' },
+    deliver: { item: 'h', quantity: 500 },
+    items: [{ id: 'h' }, { id: 'c', onHand: 1000 }],
+    steps: [{ makes: 'h', uses: { c: 1 }, work: { by: 'tech', time: '6m' } }],
+    people: [{ id: 'tech', around: [{ days: 'weekdays', from: '07:00', to: '15:30' }] }],
+    machines: [],
+  };
+  for (const dt of [60, 300]) {
+    it(`at ${dt / 60}-minute ticks`, () => {
+      let w = build(one);
+      for (let t = 0; t < 7.5 * 3600; t += dt) w = step(w, dt, {}).world;
+      expect(getNode(w, ids.order).stocks.h).toBeGreaterThan(72); // the first tick or two only fills the buffers
+      expect(getNode(w, ids.order).stocks.h).toBeLessThanOrEqual(75 + 1e-6);
+    });
+  }
 });

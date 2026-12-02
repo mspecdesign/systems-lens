@@ -92,8 +92,9 @@ describe('every answer carries its reasons, its assumptions and its reach', () =
   it('a person away reads as away, with when they are back', () => {
     let w = build(dustRanger);
     for (let t = 0; t < 2 * 86400; t += 60) w = step(w, 60, {}).world; // Tue 14:00: the other workshop is shut
-    expect(whys(w, 'bench:enclosure').slice(1)).toEqual([
-      '1. Why? Tap window retainer is waiting for Shaun (other workshop).',
+    expect(whys(w, 'bench:mid-plate-clean')).toEqual([
+      'Problem: Clean up mid plate has run out of mid plate (cut).',
+      '1. Why? Laser cut mid plate is waiting for Shaun (other workshop).',
       "2. Why? Shaun (other workshop) isn't there (back Wed 09:00).   <- root cause",
     ]);
   });
