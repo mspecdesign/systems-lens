@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getNode } from '@systems-lens/engine';
-import { answer, build, compare, deliveries, orderBy, plural, progress, readRecipe, seconds, toOrder, type Recipe } from '../src';
+import { answer, build, compare, deliveries, orderBy, plural, progress, readRecipe, seconds, sensitivity, toOrder, type Recipe } from '../src';
 import data from '../src/examples/control-panels.json';
 
 const panels = readRecipe(data).recipe!;
@@ -114,5 +114,31 @@ describe('when to order, and which part sets the date', () => {
     covered.items[3]!.onHand = 24;
     expect(answer(covered, build(covered), { ask: 'order-by' }).answer).toBe("Nothing more to order: what's on hand and on order covers the job.");
     expect(getNode(build(covered), 'stock:controller').stocks.controller).toBe(6);
+  });
+});
+
+describe('ranges on durations, lead times, clock times and dates', () => {
+  it('are checked: same kind as the value, lowest first', () => {
+    const withRange = (range: unknown) => readRecipe({ ...panels, assumed: [{ at: 'items.controller.supply.leadTime', note: 'x', range }] }).problems;
+    expect(withRange(['4w', '8w'])).toEqual([]);
+    expect(withRange(['8w', '4w'])).toEqual([{ at: 'assumed.0.range', message: 'The lowest value comes first.' }]);
+    expect(withRange([4, 8])).toEqual([{ at: 'assumed.0.range', message: `The range should be written like the value it's for ("6w").` }]);
+    expect(withRange(['4w', '16:00'])[0]!.message).toMatch(/^A range is two values, lowest then highest/);
+    const eta = readRecipe({ ...panels, assumed: [{ at: 'items.enclosure.supply.ordered.0.eta', note: 'x', range: ['2026-12-09', '2026-12-23'] }] });
+    expect(eta.problems).toEqual([]);
+  });
+
+  it('are said plainly with the assumption', () => {
+    expect(answer(panels, build(panels), { ask: 'holding-up' }).assumptions).toEqual([
+      'Wire panel: time for each: 3h. Not timed yet; the first one will tell. Could be 2h to 4h.',
+      "Controller: lead time: 6w. The distributor's usual; overseas stock over Christmas could be longer. Could be 4w to 8w.",
+    ]);
+  });
+
+  it('which matters for the date: the controller lead time, by weeks, more than the wiring time', { timeout: 120000 }, () => {
+    const s = sensitivity(panels, { ask: 'critical' });
+    expect(s.tried.map((t) => t.at)).toEqual(['items.controller.supply.leadTime', 'steps.wired.work.time']);
+    expect(s.tried[0]!.text).toMatch(/^4w: \w{3} \d+ \w{3} \d\d:\d\d; 8w: \w{3} \d+ \w{3} \d\d:\d\d\. It moves it (2\d|3\d) days\.$/);
+    expect(s.tried[0]!.swing!).toBeGreaterThan(s.tried[1]!.swing!);
   });
 });

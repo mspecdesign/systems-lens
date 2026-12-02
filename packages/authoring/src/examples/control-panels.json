@@ -31,7 +31,7 @@
   ],
 
   "assumed": [
-    { "at": "steps.wired.work.time", "note": "Not timed yet; the first one will tell." },
-    { "at": "items.controller.supply.leadTime", "note": "The distributor's usual; overseas stock over Christmas could be longer." }
+    { "at": "steps.wired.work.time", "note": "Not timed yet; the first one will tell.", "range": ["2h", "4h"] },
+    { "at": "items.controller.supply.leadTime", "note": "The distributor's usual; overseas stock over Christmas could be longer.", "range": ["4w", "8w"] }
   ]
 }

@@ -4,7 +4,7 @@ import { build, ids } from './compile';
 import { duration } from './explain';
 import { answer, type Answer } from './questions';
 import { worldTime, type Question, type Recipe } from './recipe';
-import { amount, labelOf, landing, place, plural, soft, whenAt } from './status';
+import { amount, labelOf, landing, place, plural, soft, whenAt, written } from './status';
 
 /**
  * What-if, kept honest (DESIGN §3): a comparison of two runs of the same model from the same
@@ -151,11 +151,12 @@ export function sensitivity(recipe: Recipe, q: Question, horizonDays = 90): { tr
   const tried: Sensitivity[] = [];
   const untried: string[] = [];
   for (const a of recipe.assumed ?? []) {
-    if (!a.range || typeof lookup(recipe, a.at) !== 'number') {
+    const value = lookup(recipe, a.at);
+    if (!a.range || (typeof value !== 'number' && typeof value !== 'string')) {
       untried.push(place(recipe, a.at));
       continue;
     }
-    const ask = (v: number) => {
+    const ask = (v: number | string) => {
       const r = applyChanges(recipe, [{ set: a.at, to: v }]);
       return r.recipe ? answer(r.recipe, build(r.recipe), q, horizonDays) : undefined;
     };
@@ -173,11 +174,11 @@ export function sensitivity(recipe: Recipe, q: Question, horizonDays = 90): { tr
       swing === undefined ? 'changes whether it happens at all' : low.at === undefined ? "doesn't get there at either end" : swing < 60 ? 'makes no difference' : `moves it ${span(swing)}`;
     tried.push({
       at: a.at,
-      label: `${place(recipe, a.at)}, ${amount(a.range[0], unit)} to ${amount(a.range[1], unit)}`,
+      label: `${place(recipe, a.at)}, ${written(recipe, a.range[0], unit)} to ${written(recipe, a.range[1], unit)}`,
       low,
       high,
       ...(swing !== undefined ? { swing } : {}),
-      text: `${amount(a.range[0], unit)}: ${end(low)}; ${amount(a.range[1], unit)}: ${end(high)}. It ${moves}.`,
+      text: `${written(recipe, a.range[0], unit)}: ${end(low)}; ${written(recipe, a.range[1], unit)}: ${end(high)}. It ${moves}.`,
     });
   }
   // Biggest mover first; "changes whether it happens at all" counts as the biggest.

@@ -57,8 +57,12 @@ export interface Assumption {
   at: string;
   /** Why this value, in a few words. */
   note: string;
-  /** How far it might be out: the lowest and highest plausible values, in the field's own units. */
-  range?: [number, number];
+  /**
+   * How far it might be out: the lowest and highest plausible values, written the way the field is.
+   * Numbers for amounts ([14000, 20000]); durations and lead times as text (["4h", "8h"], ["4w", "8w"]);
+   * clock times (["16:00", "19:00"]); dates (["2026-12-09", "2026-12-23"]).
+   */
+  range?: [number, number] | [string, string];
 }
 
 export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -119,6 +123,28 @@ export function seconds(text: string): number {
   if (!m || !m.slice(1).some((x) => x !== undefined)) throw new Error(`Can't read the duration "${text}"`);
   const [w, d, h, min, s] = m.slice(1).map((x) => Number(x ?? 0));
   return w! * 7 * 86400 + d! * 86400 + h! * 3600 + min! * 60 + s!;
+}
+
+/**
+ * Any written value as a number, so two can be compared: a number as itself, a duration or lead time
+ * in seconds, a clock time in seconds into the day, a date or weekday as world time. Undefined if it
+ * isn't any of those. `kind` says which, so a range's ends can be checked to be the same kind.
+ */
+export function measure(recipe: Pick<Recipe, 'now'>, value: unknown): { kind: 'number' | 'duration' | 'clock' | 'date'; value: number } | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? { kind: 'number', value } : undefined;
+  if (typeof value !== 'string') return undefined;
+  for (const [kind, read] of [
+    ['duration', (v: string) => seconds(v)],
+    ['clock', (v: string) => clockTime(v)],
+    ['date', (v: string) => worldTime(recipe, v)],
+  ] as const) {
+    try {
+      return { kind, value: read(value) };
+    } catch {
+      // Not this kind; try the next.
+    }
+  }
+  return undefined;
 }
 
 /** "06:45" -> seconds into the day. */

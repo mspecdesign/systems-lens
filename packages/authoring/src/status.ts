@@ -25,6 +25,19 @@ export function when(recipe: Recipe, world: World, time = world.time): string {
   return `${clock(world, time)}, day ${Math.floor((start + time) / DAY) + 1}`;
 }
 
+/** A value as people read it: amounts in their unit, dates as dates, anything else as written. */
+export function written(recipe: Recipe, v: number | string, unit?: string): string {
+  if (typeof v === 'number') return amount(v, unit);
+  if (/^\s*\d{4}-\d{2}-\d{2}/.test(v)) {
+    try {
+      return landing(recipe, v);
+    } catch {
+      return v;
+    }
+  }
+  return v;
+}
+
 /** When a written time lands, said as written: a bare date reads as a date, "Wed 16 Dec", not "Wed 16 Dec 00:00". */
 export function landing(recipe: Recipe, written: string, from = 0): string {
   const at = whenAt(recipe, worldTime(recipe, written, from));
@@ -113,7 +126,7 @@ export function assumptions(recipe: Recipe): string[] {
     const unit = unitAt(recipe, a.at);
     const shown = typeof value === 'number' ? amount(value, unit) : typeof value === 'object' && value !== null ? window(value) : String(value);
     const note = /[.!?"]$/.test(a.note) ? a.note : `${a.note}.`;
-    const range = a.range ? ` Could be ${amount(a.range[0], unit)} to ${amount(a.range[1], unit)}.` : '';
+    const range = a.range ? ` Could be ${written(recipe, a.range[0], unit)} to ${written(recipe, a.range[1], unit)}.` : '';
     return `${place(recipe, a.at)}: ${shown}. ${note}${range}`;
   });
 }

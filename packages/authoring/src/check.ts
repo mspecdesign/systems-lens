@@ -1,4 +1,4 @@
-import { QUESTION_KINDS, clockTime, seconds, worldTime, type Assumption, type Recipe } from './recipe';
+import { QUESTION_KINDS, clockTime, measure, seconds, worldTime, type Assumption, type Recipe } from './recipe';
 
 /**
  * Something wrong with a recipe, said plainly, and where it is. `at` uses the same references as
@@ -227,9 +227,14 @@ export function readRecipe(data: unknown): Read {
         if (typeof a.at !== 'string') return say(`${at}.at`, 'Say where the guessed value is, such as "items.petg.onHand".');
         if (lookup(r, a.at) === undefined) say(`${at}.at`, `"${a.at}" doesn't point at a value in this recipe.`);
         if (a.range !== undefined) {
-          const ok = Array.isArray(a.range) && a.range.length === 2 && a.range.every((v) => typeof v === 'number' && Number.isFinite(v));
-          if (!ok) say(`${at}.range`, 'A range is two numbers, lowest then highest: [3000, 8000].');
-          else if ((a.range as number[])[0]! > (a.range as number[])[1]!) say(`${at}.range`, 'The lowest value comes first.');
+          // Two values of the same kind as the one guessed: numbers, durations, clock times or dates.
+          const now = isObject(r.now) ? ({ now: r.now } as Pick<Recipe, 'now'>) : undefined;
+          const ends = Array.isArray(a.range) && a.range.length === 2 && now ? a.range.map((v) => measure(now, v)) : [];
+          const current = now ? measure(now, lookup(r, a.at)) : undefined;
+          if (ends.length !== 2 || !ends[0] || !ends[1] || ends[0].kind !== ends[1].kind)
+            say(`${at}.range`, 'A range is two values, lowest then highest, written like the value: [14000, 20000], ["4h", "8h"], ["16:00", "19:00"] or ["2026-12-09", "2026-12-23"].');
+          else if (current && current.kind !== ends[0].kind) say(`${at}.range`, `The range should be written like the value it's for (${JSON.stringify(lookup(r, a.at))}).`);
+          else if (ends[0].value > ends[1].value) say(`${at}.range`, 'The lowest value comes first.');
         }
       });
   }

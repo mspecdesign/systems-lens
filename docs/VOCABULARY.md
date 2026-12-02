@@ -37,7 +37,7 @@ A vocabulary is a mapping from someone's nouns onto those blocks, plus their wor
 
 A 14-unit electrical bench build, drafted from its parts list (kept privately with that job). The supply vocabulary added for it handled lead times, orders on file, order-by dates, the critical part and staged promises. These it couldn't express:
 
-1. **Ranges on dates, lead times, durations and hours.** "Which assumptions matter" tested nothing, because every guess was one of those and ranges only take numbers. This is the most useful gap to close first.
+1. **Ranges on dates, lead times, durations and hours.** "Which assumptions matter" tested nothing, because every guess was one of those and ranges only took numbers. *Closed the same day: ranges are written like the value (`["4h", "10h"]`, `["2026-12-09", "2027-01-13"]`, `["18:00", "21:00"]`). On the real job it then named the one ETA worth chasing: it moved the first-4 date by four weeks; nothing else moved it by more than one.*
 2. **Variants:** the same unit built two ways depending on where it goes.
 3. **Work and kits per site**, separate from the unit's build.
 4. **First-off versus repeat:** unit 1 includes proving the design and writing the program; unit 5 doesn't.
@@ -56,7 +56,7 @@ Items 1, 4 and 8 fit the current vocabulary with small additions. Items 2, 3 and
 
 ## Small next steps, in order
 
-1. Ranges on durations, dates and lead times, so sensitivity covers the guesses that matter (gap 1).
+1. ~~Ranges on durations, dates and lead times~~ (done).
 2. Call out orders landing after they're needed (gap 8), and first-off time on a step (gap 4).
 3. Prototype the vocabulary-as-data shape with the job shop, proving identical answers.
 4. A Claude Code skill that drives the `lens` loop to draft a description for a new job.
