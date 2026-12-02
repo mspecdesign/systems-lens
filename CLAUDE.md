@@ -43,6 +43,7 @@ apps/
 docs/
   DESIGN.md         # basis of design
   DECISIONS.md      # calls not covered by DESIGN, newest at the bottom
+  VOCABULARY.md     # working note: toward a vocabulary builder (not decided)
 ```
 
 ## Current phase
