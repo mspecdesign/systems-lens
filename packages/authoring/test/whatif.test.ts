@@ -34,7 +34,7 @@ describe('changes are data, checked like a recipe', () => {
 describe('what-if is two runs side by side, from the same start', () => {
   it('more timber on Saturday makes the market', { timeout: 60000 }, () => {
     const c = ok(compare(cuttingBoards, { ask: 'ready-by', by: '2026-12-12 08:00' }, { changes: [timber] }));
-    expect(c.changes).toEqual(['4 hardwood plank arrives Sat 5 Dec 09:00']);
+    expect(c.changes).toEqual(['4 hardwood planks arrive Sat 5 Dec 09:00']);
     expect(c.base.answer).toMatch(/^No\. 24 of 40/);
     expect(c.changed.answer).toMatch(/^Yes\./);
     expect(c.difference).toMatch(/^Ready in time with the change \(done \w{3} \d+ Dec \d\d:\d\d\); not without it\.$/);

@@ -8,9 +8,10 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @systems-lens/web",
-    "build": "npm run build -w @systems-lens/web",
+    "build": "npm run build -w @systems-lens/web && npm run build -w @systems-lens/cli",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web && tsc --noEmit -p apps/cli",
+    "lens": "node apps/cli/dist/lens.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

@@ -1,0 +1,14 @@
+{
+  "name": "@systems-lens/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "lens": "dist/lens.mjs" },
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@systems-lens/authoring": "*",
+    "@systems-lens/engine": "*"
+  }
+}

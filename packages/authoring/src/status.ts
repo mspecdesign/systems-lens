@@ -130,7 +130,10 @@ export function place(recipe: Recipe, at: string): string {
   if (section === 'deliver') return id === 'done' ? 'Already done' : 'The order';
   if (section === 'items') {
     const name = labelOf(recipe, id ?? '');
-    return field === 'onHand' ? `${name} on hand` : `${name}: ${field}`;
+    if (field === 'onHand') return `${name} on hand`;
+    if (field === 'supply.leadTime') return `${name}: lead time`;
+    if (field.startsWith('supply.ordered.')) return `${name}: on order`;
+    return `${name}: ${field}`;
   }
   if (section === 'steps') {
     const step = recipe.steps.find((s) => s.makes === id);

@@ -4,7 +4,7 @@ import { build, ids } from './compile';
 import { duration } from './explain';
 import { answer, type Answer } from './questions';
 import { worldTime, type Question, type Recipe } from './recipe';
-import { amount, labelOf, place, soft, whenAt } from './status';
+import { amount, labelOf, landing, place, plural, soft, whenAt } from './status';
 
 /**
  * What-if, kept honest (DESIGN §3): a comparison of two runs of the same model from the same
@@ -77,11 +77,13 @@ export function describeChange(recipe: Recipe, c: Change): string {
   const item = recipe.items.find((i) => i.id === c.receive);
   let on = c.on;
   try {
-    on = whenAt(recipe, worldTime(recipe, c.on));
+    on = landing(recipe, c.on);
   } catch {
     // Said as written.
   }
-  return `${amount(c.amount, item?.unit)} ${soft(labelOf(recipe, c.receive))} arrives ${on}`;
+  // "5 controllers arrive", "60.0 kg PETG filament arrives".
+  const many = !item?.unit && c.amount !== 1;
+  return `${amount(c.amount, item?.unit)} ${many ? plural(soft(labelOf(recipe, c.receive))) : soft(labelOf(recipe, c.receive))} ${many ? 'arrive' : 'arrives'} ${on}`;
 }
 
 export interface Comparison {

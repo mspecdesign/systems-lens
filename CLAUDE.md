@@ -39,6 +39,7 @@ packages/
   authoring/        # the plain vocabulary (Recipe), MRP, compile to inputs, generic plain-language whys
 apps/
   web/              # renderer: live organic map, layers, panel, time controls; scenario-driven
+  cli/              # `lens`: check, status, ask, compare, matter on recipe files; text or --json (build: npm run build, run: npm run lens -- ...)
 docs/
   DESIGN.md         # basis of design
   DECISIONS.md      # calls not covered by DESIGN, newest at the bottom
