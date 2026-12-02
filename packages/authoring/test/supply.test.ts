@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getNode } from '@systems-lens/engine';
-import { answer, build, compare, deliveries, progress, readRecipe, seconds, toOrder, type Recipe } from '../src';
+import { answer, build, compare, deliveries, orderBy, plural, progress, readRecipe, seconds, toOrder, type Recipe } from '../src';
 import data from '../src/examples/control-panels.json';
 
 const panels = readRecipe(data).recipe!;
@@ -60,6 +60,21 @@ describe('when to order, and which part sets the date', () => {
     expect(a.reasons[0]).toMatch(/^5 more controllers: already late\. Needed Wed 2 Dec \d\d:\d\d; ordered now, it lands Wed 13 Jan 08:00, \d+ days after\.$/);
     expect(a.reasons[1]).toMatch(/^4 more relays: order by \w{3} 1\d Dec \d\d:\d\d \(needed \w{3} 1\d Dec \d\d:\d\d\)\.$/);
     expect(a.reach).toMatch(/the lead times hold/);
+  });
+
+  it("order by counts what's already on order, whenever it lands: more is needed only beyond it", { timeout: 60000 }, () => {
+    const some = JSON.parse(JSON.stringify(panels)) as Recipe;
+    some.items[2]!.supply!.ordered = [{ quantity: 2, eta: '2026-12-09' }]; // 1 on hand + 2 coming
+    const [first] = orderBy(panels, build(panels)).filter((o) => o.item === 'controller');
+    const [later] = orderBy(some, build(some)).filter((o) => o.item === 'controller');
+    expect(later!.quantity).toBe(3);
+    expect(later!.neededAt!).toBeGreaterThan(first!.neededAt!); // the 4th controller, not the 2nd
+  });
+
+  it('plurals keep their brackets', () => {
+    expect(plural('relay expansion (LOGO! DM8)')).toBe('relay expansions (LOGO! DM8)');
+    expect(plural('enclosure')).toBe('enclosures');
+    expect(plural('cable kits')).toBe('cable kits');
   });
 
   it('critical: the controller sets the finish date, by weeks', { timeout: 60000 }, () => {

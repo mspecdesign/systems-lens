@@ -49,7 +49,12 @@ export const total = (world: World, quantity: string) => world.nodes.reduce((t, 
 
 export const labelOf = (recipe: Recipe, item: string) => recipe.items.find((i) => i.id === item)?.label ?? item;
 export const soft = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-export const plural = (s: string) => (s.endsWith('s') ? s : `${s}s`);
+/** "enclosure" -> "enclosures"; "relay expansion (LOGO! DM8)" -> "relay expansions (LOGO! DM8)". */
+export const plural = (s: string): string => {
+  const bracket = /^(.*?)(\s*\(.*\))$/.exec(s);
+  if (bracket) return `${plural(bracket[1]!)}${bracket[2]}`;
+  return s.endsWith('s') ? s : `${s}s`;
+};
 
 export function done(recipe: Recipe, world: World): number {
   return Math.floor((getNode(world, ids.order).stocks[recipe.deliver.item] ?? 0) + 1e-6);
@@ -171,10 +176,17 @@ export interface Finish {
  * When will the order be done? Runs the real model forward until it is, or until the horizon. If it
  * stalls, says how far it got and why, from the step that makes the delivered item.
  */
-export function finish(recipe: Recipe, world: World, horizonDays = 90, inputs: TimedInput[] = [], count = recipe.deliver.quantity): Finish {
+export function finish(
+  recipe: Recipe,
+  world: World,
+  horizonDays = 90,
+  inputs: TimedInput[] = [],
+  count = recipe.deliver.quantity,
+  dt = 60,
+): Finish {
   const target = count;
   const complete = (w: World) => (getNode(w, ids.order).stocks[recipe.deliver.item] ?? 0) >= target - 1e-6;
-  const r = until(world, {}, complete, { horizon: horizonDays * DAY, inputs: ahead(inputs, world) });
+  const r = until(world, {}, complete, { horizon: horizonDays * DAY, inputs: ahead(inputs, world), dt });
   const what = plural(soft(labelOf(recipe, recipe.deliver.item)));
   const howMany = target < recipe.deliver.quantity ? `${target} of the ${recipe.deliver.quantity} ${what} are` : `All ${target} ${what} are`;
   if (r.at !== undefined) {

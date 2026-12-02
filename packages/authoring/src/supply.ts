@@ -4,6 +4,7 @@ import { duration } from './explain';
 import { seconds, worldTime, type Recipe } from './recipe';
 import { ahead, amount, done, finish, labelOf, materials, plural, soft, whenAt } from './status';
 
+
 /**
  * Supply: what's on order and how long an order takes. Orders already placed land as scheduled
  * deliveries (inputs at their ETA); a lead time says when an order placed now would land. Two
@@ -69,6 +70,8 @@ export function orderBy(recipe: Recipe, world: World, inputs: TimedInput[] = [],
   const pending = [...ahead([...deliveries(recipe), ...inputs], world)].sort((a, b) => a.at - b.at);
   let w = needs.reduce((x, n) => applyInput(x, receive(n.item, n.quantity, world.time).input), world);
   const extra = new Map(needs.map((n) => [n.item, n.quantity]));
+  // Everything already on order counts as coming, whenever it lands: more is needed only beyond it.
+  const coming = new Map(needs.map((n) => [n.item, onOrder(recipe, n.item, world.time).quantity]));
   const start = new Map(needs.map((n) => [n.item, stock(w, n.item)]));
   const arrived = new Map(needs.map((n) => [n.item, 0]));
   const needed = new Map<string, number>();
@@ -84,7 +87,7 @@ export function orderBy(recipe: Recipe, world: World, inputs: TimedInput[] = [],
       if (needed.has(n.item)) continue;
       // Used so far, against what there'd have been without the extra.
       const used = start.get(n.item)! + arrived.get(n.item)! - stock(w, n.item);
-      const withoutExtra = start.get(n.item)! - extra.get(n.item)! + arrived.get(n.item)!;
+      const withoutExtra = start.get(n.item)! - extra.get(n.item)! + coming.get(n.item)!;
       if (used > withoutExtra + 1e-6) needed.set(n.item, w.time);
     }
     w = step(w, dt, {}).world;
@@ -143,7 +146,8 @@ export function critical(recipe: Recipe, world: World, inputs: TimedInput[] = []
   const all = [...deliveries(recipe), ...inputs];
   const assumed = orderedNow(recipe, world);
   const unknown = toOrder(recipe, world).filter((o) => o.leadTime === undefined);
-  const base = finish(recipe, world, SUPPLY_HORIZON_DAYS, [...all, ...assumed]);
+  // Five-minute ticks: these runs span weeks, and there are one per incoming part.
+  const base = finish(recipe, world, SUPPLY_HORIZON_DAYS, [...all, ...assumed], undefined, 300);
   const reasons: string[] = [];
   if (assumed.length) reasons.push(`Assumes what's still short is ordered now: ${toOrder(recipe, world).filter((o) => o.leadTime !== undefined).map((o) => `${soft(o.label)} lands ${whenAt(recipe, world.time + o.leadTime!)}`).join('; ')}.`);
   if (unknown.length) reasons.push(`No lead time for: ${unknown.map((o) => soft(o.label)).join(', ')}. Those never arrive in this run.`);
@@ -153,7 +157,9 @@ export function critical(recipe: Recipe, world: World, inputs: TimedInput[] = []
   const gains = incoming.map((item) => {
     const isItem = (i: TimedInput) => i.input.type === 'receive' && (i.input as { stocks: Record<string, number> }).stocks[item] !== undefined;
     const now = [...all, ...assumed].map((i) => (isItem(i) ? { ...i, at: world.time } : i));
-    const f = finish(recipe, world, SUPPLY_HORIZON_DAYS, now);
+    // Only sooner matters, so a run can stop once it's past the base finish.
+    const reach = base.at === undefined ? SUPPLY_HORIZON_DAYS : base.at / DAY + 1;
+    const f = finish(recipe, world, reach, now, undefined, 300);
     return { item, at: f.at };
   });
 
