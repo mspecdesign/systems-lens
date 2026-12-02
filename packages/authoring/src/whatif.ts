@@ -116,7 +116,8 @@ export function difference(recipe: Recipe, q: Question, base: Answer, changed: A
   const date = (a: Answer) => whenAt(recipe, a.at!);
   if (q.ask === 'ready-by' && base.ready !== changed.ready)
     return changed.ready ? `Ready in time with the change (done ${date(changed)}); not without it.` : `Not ready in time with the change; ready without it (done ${date(base)}).`;
-  if (q.ask === 'holding-up') return base.answer === changed.answer ? 'No difference right now.' : 'Something different holds it up: compare the reasons.';
+  if (q.ask === 'holding-up' || q.ask === 'limits' || q.ask === 'cover')
+    return base.answer === changed.answer ? 'The same answer: compare the reasons for any change in the detail.' : 'A different answer: compare the two.';
   const event = q.ask === 'runs-out' ? 'Runs out' : 'Done';
   if (base.at === undefined && changed.at === undefined) return 'Neither gets there within reach.';
   if (base.at === undefined) return `${event} ${date(changed)} with the change; not within reach without it.`;

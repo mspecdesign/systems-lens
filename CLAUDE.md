@@ -46,4 +46,4 @@ docs/
 
 ## Current phase
 
-Build order step 3, **the problem layer**: make the tool usable without code. Recipe as a document, questions as data, what-if comparison, assumptions first-class, surface the analysis that's built but unseen. Acceptance test: describe a new order in a file, ask a question that has never been asked before, and get a dated answer with reasons, without opening the editor. See `docs/DESIGN.md` §7.
+Build order step 3, **the problem layer**, is done (2 Dec 2026, branch `problem-layer`): recipes are checked JSON documents, questions are data with dated, reasoned answers, what-ifs compare two runs, assumptions carry ranges and sensitivity, and the job-shop analyses (what limits output, exposure, areas) are in the app. Next, per `docs/DECISIONS.md` (2 Dec 2026): a thin slice of guided onboarding with an LLM as the guide (it drafts recipes, never answers), ahead of step 4, the haulage vocabulary. See `docs/DESIGN.md` §7.

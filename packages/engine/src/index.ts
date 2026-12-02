@@ -38,3 +38,4 @@ export { toWhys, type Why, type Whys } from './whys';
 export { reach, lookahead, type Reach, type Lookahead, type ReachOptions } from './reach';
 export { outcomeMeasures, measureValue } from './outcome';
 export { bottleneck, type Bottleneck, type Constraint } from './bottleneck';
+export { timeInState, type TimeInState } from './states';

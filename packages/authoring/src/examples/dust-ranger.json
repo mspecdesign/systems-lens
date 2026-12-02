@@ -80,7 +80,8 @@
 
   "ask": [
     { "ask": "runs-out", "item": "petg" },
-    { "ask": "finish" }
+    { "ask": "finish" },
+    { "ask": "limits" }
   ],
 
   "assumed": [

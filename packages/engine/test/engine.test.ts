@@ -20,6 +20,7 @@ import {
   trace,
   until,
   summarise,
+  timeInState,
   viewGraph,
   nextRandom,
   shapePolarity,
@@ -1073,6 +1074,26 @@ describe('jobs, hold points and schedules', () => {
   }
   const at = (w: World, seconds: number) => advance(w, seconds, {}, { dt: 60 }).world;
   const p = (w: World) => getNode(w, 'p');
+
+  it('time in state: where a day goes for the printer and the person', () => {
+    // Monday 18:00 for 24 h: prints 3 h to the hold at 21:00, paused for the person until 06:00,
+    // prints the last 7 h, finishes at 13:00, waits to be unloaded until 18:00.
+    const r = timeInState(shop(), {}, { horizon: 24 * H });
+    expect(r.time).toBe(24 * H);
+    const near = (a: number | undefined, b: number) => expect(Math.abs((a ?? 0) - b)).toBeLessThanOrEqual(120);
+    near(r.nodes.p!.running, 10 * H);
+    near(r.nodes.p!.held, 9 * H);
+    near(r.nodes.p!.unload, 5 * H);
+    expect(r.nodes.me).toMatchObject({ present: 3 * H, absent: 21 * H });
+  });
+
+  it('time in state: a job short of material says what it waits for, and a stop condition ends the run', () => {
+    let w = shop();
+    w = applyInput(w, { type: 'patch', nodeId: 'p', patch: { stocks: { pla: 0 } } }); // before the job could start
+    const r = timeInState(w, {}, { horizon: H, until: (x) => x.time >= 30 * 60 });
+    expect(r.time).toBe(30 * 60);
+    expect(r.nodes.p).toEqual({ 'waiting:pla': 30 * 60 });
+  });
 
   it('starts when its material is there, and consumes it', () => {
     const w = at(shop(), 60);

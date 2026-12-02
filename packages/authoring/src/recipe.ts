@@ -39,9 +39,11 @@ export type Question =
   | { ask: 'finish' }
   | { ask: 'ready-by'; by: string }
   | { ask: 'runs-out'; item: string }
-  | { ask: 'holding-up' };
+  | { ask: 'holding-up' }
+  | { ask: 'limits' }
+  | { ask: 'cover' };
 
-export const QUESTION_KINDS = ['finish', 'ready-by', 'runs-out', 'holding-up'] as const;
+export const QUESTION_KINDS = ['finish', 'ready-by', 'runs-out', 'holding-up', 'limits', 'cover'] as const;
 
 /**
  * A guessed value, pointed at by where it lives: the list, the id (a step's id is the item it

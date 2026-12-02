@@ -1,7 +1,7 @@
-import { DAY, getNode, until, type TimedInput, type World } from '@systems-lens/engine';
+import { DAY, getNode, summarise, until, type TimedInput, type World } from '@systems-lens/engine';
 import { lookup } from './check';
 import { ids } from './compile';
-import { clock, duration, whys } from './explain';
+import { clock, duration, label, whys } from './explain';
 import { clockTime, dayIndex, type Recipe } from './recipe';
 
 /**
@@ -175,4 +175,55 @@ export function deliveringNode(recipe: Recipe, world: World): string {
   if (world.nodes.some((n) => n.id === bench)) return bench;
   const machine = recipe.machines.find((m) => m.running?.makes === item);
   return machine ? ids.machine(machine.id) : ids.order;
+}
+
+// ---------------------------------------------------------------- By area: the group summaries
+
+const STATE_WORDS: Record<string, string> = {
+  working: 'working',
+  ok: 'running',
+  done: 'finished and waiting to be unloaded',
+  strained: 'needing attention',
+  failed: 'stopped',
+  idle: 'idle',
+  fogged: 'not yet modelled',
+};
+const STATE_ORDER = ['failed', 'strained', 'done', 'working', 'ok', 'idle', 'fogged'];
+
+/**
+ * Each area of the workshop as one line: how many of what's in it are in each state, then what
+ * needs attention by name, with the first of its whys. A green area can still hide a red member
+ * (the watermelon): naming them is the point.
+ */
+export function areas(world: World, groupingId = 'workshop'): string[] {
+  const grouping = world.groupings.find((g) => g.id === groupingId);
+  if (!grouping) return [];
+  const summaries = summarise(world, {}, groupingId);
+  const top = grouping.groups.filter((g) => g.parent === undefined).map((g) => g.id);
+  const shown = grouping.groups.filter((g) => g.parent !== undefined && top.includes(g.parent));
+  return shown.flatMap((g) => {
+    const s = summaries.get(g.id);
+    if (!s || s.members.length === 0) return [];
+    const counts = STATE_ORDER.filter((k) => s.condition.counts[k as keyof typeof s.condition.counts])
+      .map((k) => `${s.condition.counts[k as keyof typeof s.condition.counts]} ${STATE_WORDS[k]}`)
+      .join(', ');
+    // The problem, and its root cause if there's a chain: "H2D 3 is paused…: Shaun (home) isn't there (back Mon 06:00)".
+    // Members sharing a root cause share a line.
+    const clean = (l: string) => l.replace(/^Problem: |^\d+\. Why\? /, '').replace(/\s+<- \w+ cause$/, '').replace(/\.$/, '');
+    const byRoot = new Map<string, { id: string; problem: string }[]>();
+    for (const id of s.members) {
+      const n = world.nodes.find((x) => x.id === id)!;
+      if (n.status !== 'strained' && n.status !== 'failed') continue;
+      const lines = whys(world, id);
+      const problem = lines.length ? clean(lines[0]!) : label(world, id);
+      const root = lines.length > 1 ? clean(lines[lines.length - 1]!) : '';
+      byRoot.set(root, [...(byRoot.get(root) ?? []), { id, problem }]);
+    }
+    const attention = [...byRoot.entries()].flatMap(([root, list]) => {
+      if (!root) return list.map((x) => x.problem);
+      if (list.length === 1) return [`${list[0]!.problem}: ${root}`];
+      return [`${list.length} of them (${list.map((x) => soft(label(world, x.id))).join('; ')}): ${root}`];
+    });
+    return [`${g.label ?? g.id}: ${counts}.${attention.length ? ` ${attention.join('. ')}.` : ''}`];
+  });
 }

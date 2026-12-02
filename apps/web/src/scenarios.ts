@@ -11,6 +11,7 @@ import {
   type World,
 } from '@systems-lens/engine';
 import {
+  areas,
   assumptions,
   build,
   clock as weekClock,
@@ -170,6 +171,8 @@ export function fromRecipe(recipe: Recipe, extra: Partial<Scenario> = {}): Scena
       const sections: Section[] = [{ title: 'The order', lines: progress(recipe, w) }];
       const machines = w.nodes.filter((n) => n.type === 'machine');
       if (machines.length) sections.push({ title: 'Machines', lines: machines.map((m) => `${label(w, m.id)}: ${jobState(w, m) ?? 'idle'}`) });
+      const byArea = areas(w);
+      if (byArea.length) sections.push({ title: 'By area', lines: byArea });
       const guessed = assumptions(recipe);
       if (guessed.length) sections.push({ title: 'Assumed', lines: guessed });
       return sections;

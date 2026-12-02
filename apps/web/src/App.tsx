@@ -9,7 +9,7 @@ import { Panel, type QuestionProps } from './Panel';
 import { useSimulation } from './useSimulation';
 
 const CHOICE_KEY = 'systems-lens.scenario';
-const DEFAULT_QUESTIONS: Question[] = [{ ask: 'finish' }, { ask: 'holding-up' }];
+const DEFAULT_QUESTIONS: Question[] = [{ ask: 'finish' }, { ask: 'holding-up' }, { ask: 'limits' }];
 
 export function App() {
   const [opened, setOpened] = useState<Recipe[]>(loadOpened);

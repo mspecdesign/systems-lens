@@ -115,7 +115,7 @@ export function AnswerCard({
               <li key={i}>{x}</li>
             ))}
           </ul>
-          {q.ask !== 'holding-up' && <WhichMatter recipe={recipe} q={q} />}
+          {(q.ask === 'finish' || q.ask === 'ready-by' || q.ask === 'runs-out') && <WhichMatter recipe={recipe} q={q} />}
         </details>
       )}
       <p className="muted small">

@@ -20,10 +20,10 @@ describe('questions kept in a recipe are checked', () => {
   const problems = (ask: unknown) => readRecipe({ ...cuttingBoards, ask }).problems;
   it('accepts the examples', () => {
     expect(cuttingBoards.ask).toHaveLength(2);
-    expect(dustRanger.ask).toHaveLength(2);
+    expect(dustRanger.ask).toHaveLength(3);
   });
   it('says what is wrong', () => {
-    expect(problems([{ ask: 'when' }])[0]!.message).toMatch(/"ask" is one of finish, ready-by, runs-out, holding-up/);
+    expect(problems([{ ask: 'when' }])[0]!.message).toMatch(/"ask" is one of finish, ready-by, runs-out, holding-up, limits, cover/);
     expect(problems([{ ask: 'runs-out', item: 'board' }])[0]).toEqual({ at: 'ask.0.item', message: `"Runs out" asks about something bought: one of plank, oil.` });
     expect(problems([{ ask: 'ready-by', by: '2026-12-01' }])[0]).toEqual({ at: 'ask.0.by', message: '2026-12-01 is before now.' });
     const undated: Recipe = { ...cuttingBoards, now: { day: 'thu', time: '18:00' } };
